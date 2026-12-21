@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>Stormworks マップエディタ</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #15181c; --panel: #1d2127; --panel2: #252a31; --line: #343a43;
+    --text: #e6e8eb; --dim: #9aa3ad; --accent: #f2a33a; --accent2: #4fb3e8; --danger: #e5604f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.4 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; overflow: hidden; }
+  button, select, input { font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 4px; padding: 3px 8px; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #3a2c16; border-color: var(--accent); }
+  input[type=number] { width: 86px; }
+  input[type=checkbox] { vertical-align: -2px; }
+  /* 上の帯：幅が足りないときは折り返す（ステータスの表示が画面の外へ押し出されないように） */
+  body { display: flex; flex-direction: column; }
+  #bar { min-height: 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 10px; flex: 0 0 auto;
+    background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
+  #bar .title { font-weight: 700; color: var(--accent); margin-right: 6px; }
+  #bar .sep { width: 1px; height: 22px; background: var(--line); }
+  #bar .opts { display: inline-flex; align-items: center; gap: 10px; }
+  #bar > * { flex-shrink: 0; }
+  #status { flex: 1 1 320px !important; min-width: 320px; max-width: 100%; text-align: right; }
+  #status { margin-left: auto; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+  main { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+  aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  #left { width: 230px; border-right: 1px solid var(--line); }
+  #right { width: 330px; border-left: 1px solid var(--line); }
+  h3 { margin: 0; padding: 8px 10px 4px; font-size: 12px; letter-spacing: .05em; color: var(--dim); }
+  .pad { padding: 4px 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .pad input[type=search] { width: 100%; }
+  #tileList { flex: 1; overflow: auto; border-top: 1px solid var(--line); }
+  #shownTiles .stRow { display: flex; align-items: center; gap: 4px; padding: 2px 0; }
+  #shownTiles .stRow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #shownTiles .stRow.off .nm { opacity: .45; text-decoration: line-through; }
+  #shownTiles button { padding: 1px 6px; }
+  .tile { padding: 3px 10px; cursor: pointer; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile:hover { background: var(--panel2); color: var(--text); }
+  .tile.active { background: #2f2616; color: var(--accent); }
+  .tile.modded { color: #8fd18f; }
+  #modName { color: var(--dim); font-size: 12px; }
+  #modName.on { color: #8fd18f; font-weight: 600; }
+  #view { flex: 1; position: relative; min-width: 0; }
+  #c { display: block; width: 100%; height: 100%; outline: none; }
+  #modeBadge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 4px;
+    background: rgba(242,163,58,.92); color: #1b1408; font-weight: 700; display: none; }
+  #coords { position: absolute; top: 10px; right: 10px; padding: 3px 8px; border-radius: 4px;
+    background: rgba(0,0,0,.55); color: #cfe7f5; font-family: Consolas, monospace; font-size: 12px; }
+  #help { position: absolute; left: 10px; bottom: 10px; padding: 6px 10px; border-radius: 4px;
+    background: rgba(0,0,0,.55); color: #c9ced4; font-size: 12px; line-height: 1.6; pointer-events: none; }
+  #help b { color: var(--accent); font-weight: 600; }
+  /* 右の欄：どのモードでも、欄の中身が縦にあふれたらその欄の中でスクロールする（下が切れないように） */
+  #right { overflow: hidden; }
+  #assetPane { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+  #right > #railPane, #right > #terrPane, #right > #gimPane { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+  #right ::-webkit-scrollbar { width: 9px; } #right ::-webkit-scrollbar-thumb { background: #46505c; border-radius: 5px; } #right ::-webkit-scrollbar-track { background: transparent; }
+  #prefabBox details.rdetail { border-top: 1px dashed var(--line); padding-top: 4px; }
+  #prefabBox details.rdetail:first-child { border-top: 0; padding-top: 0; }
+  #prefabBox details.rdetail > summary, #platPane details.rdetail > summary { color: var(--text); font-weight: 600; }
+  details.rdetail > summary:hover { color: var(--accent); }
+  #assetGrid { flex: 1 0 200px; min-height: 200px; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px; padding: 8px; border-top: 1px solid var(--line); align-content: start; }
+  .card { min-width: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; padding: 3px; }
+  .card:hover { border-color: var(--accent2); }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .card canvas { width: 100%; aspect-ratio: 1; height: auto; background: #2b3138; border-radius: 3px; }
+  .card span { font-size: 10px; color: var(--dim); width: 100%; text-align: center;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  #assetMore { grid-column: 1 / -1; }
+  #platMenu > * { flex-shrink: 0; } #platMenu button { text-align: left; } #platMenu [data-group] button { text-align: center; flex: 1 1 auto; }
+  #inspector { border-top: 1px solid var(--line); padding-bottom: 8px; flex: 0 0 auto; max-height: 46%; overflow-y: auto; }
+  #insEmpty { padding: 6px 10px 10px; color: var(--dim); }
+  #insName { padding: 0 10px 6px; color: var(--accent); word-break: break-all; font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 4px; padding: 2px 10px; }
+  .row label { width: 58px; color: var(--dim); }
+  .row button { padding: 2px 8px; }
+  .row.btns { gap: 6px; padding-top: 6px; }
+  .row.btns button { flex: 1; }
+  .danger { border-color: #6b2c25 !important; }
+  .romsave { background: #3a1d19; border-color: #8a3a2f; color: #ffb4a8; }
+  .romsave:hover:not(:disabled) { border-color: var(--danger) !important; }
+  .danger:hover { border-color: var(--danger) !important; }
+  .modes { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+  .mode { border: 0; border-radius: 0; background: var(--panel2); padding: 4px 10px; }
+  .mode.on { background: #3a2c16; color: var(--accent); font-weight: 700; }
+  #roadPane { flex: 1 1 0; min-height: 0; overflow: auto; }
+  .pad.road label { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+  .pad.road input[type=number] { width: 70px; }
+  .ptbtn.on { background: var(--accent); color: #111; }
+  .ttabs { display: flex; gap: 0; margin: 2px 10px 6px; border-bottom: 2px solid var(--accent); }
+  .ttab { flex: 1; padding: 7px 4px; font-size: 12.5px; font-weight: 700; border-radius: 6px 6px 0 0; background: #2a3140; color: #b9c0cc; border: 1px solid #3a4356; border-bottom: none; cursor: pointer; }
+  .ttab.on { background: var(--accent); color: #111; border-color: var(--accent); }
+  .tpage { display: flex; flex-direction: column; gap: 6px; }
+  .tpage[hidden] { display: none; }
+  .rgrid { display: grid; grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr); margin-right: 4px; gap: 4px 6px; align-items: center; font-size: 12px; }
+  .rgrid input { width: 100%; min-width: 0; box-sizing: border-box; }
+  .rgrid span { color: var(--dim); white-space: nowrap; }
+
+  .pad.road .info.sel { font-size: 12px; }
+  .rdetail > summary { cursor: pointer; color: var(--dim); padding: 2px 0; }
+  .rdetail label { margin: 4px 0; }
+  /* 鉄道モードの「既存の線路を Sgauge に置き換える」：見出しを目立たせる */
+  #railReplace { margin-top: 8px; border: 1px solid #3a4a5c; border-radius: 6px; background: rgba(79, 211, 255, .05); }
+  #railReplace > summary { color: #e8f6ff; font-weight: bold; font-size: 13px; padding: 7px 9px; background: rgba(79, 211, 255, .14); border-radius: 6px; }
+  #railReplace > summary:hover { background: rgba(79, 211, 255, .24); }
+  #railReplace[open] > summary { border-radius: 6px 6px 0 0; border-bottom: 1px solid #3a4a5c; }
+  #railReplace[open] { padding: 0 8px 8px; }
+  #railReplace[open] > summary { margin: 0 -8px 6px; }
+  .pad.road .info.warn { background: #3a1d19; color: #ffb4a8; }
+  .pad.road .info { background: var(--panel2); border-radius: 4px; padding: 6px 8px; font-size: 12px; line-height: 1.6; white-space: pre-line; }
+  .cat { border-top: 1px solid var(--line); }
+  .cat > summary { padding: 5px 10px; cursor: pointer; color: var(--text); font-weight: 600; list-style: none; }
+  .cat > summary::before { content: '▸ '; color: var(--dim); }
+  .cat[open] > summary::before { content: '▾ '; }
+  .cat > summary span { color: var(--dim); font-weight: 400; }
+  .cat .tile { padding-left: 22px; }
+  .tile .plabel { color: #e0a24a; font-size: 11.5px; }
+  #welcome { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(12,14,17,.86); z-index: 5; }
+  #welcome .box { max-width: 560px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 8px; padding: 22px 26px; line-height: 1.7; }
+  #welcome h2 { margin: 0 0 8px; color: var(--accent); font-size: 18px; }
+  #welcome code { background: var(--panel2); padding: 1px 5px; border-radius: 3px; }
+  #welcome .btns { display: flex; gap: 8px; margin-top: 14px; }
+  .muted { color: var(--dim); font-size: 12px; }
+  #ptHint { position: absolute; pointer-events: none; transform: translate(14px, -50%); background: rgba(20,24,30,.88); color: #e8f6ff;
+    border: 1px solid #4fd3ff; border-radius: 6px; padding: 3px 8px; font-size: 12px; line-height: 1.45; white-space: nowrap; z-index: 5; }
+  #ptHint b { color: #ffe14d; }
+  #errDialog { background: #1d2127; color: #e6e9ee; border: 1px solid #a5562f; border-radius: 8px; padding: 14px; }
+  #errDialog::backdrop { background: rgba(0,0,0,.5); }
+  #bkDialog { background: #1d2127; color: #e6e9ee; border: 1px solid #444; border-radius: 8px; padding: 14px; }
+  #bkDialog::backdrop { background: rgba(0,0,0,.5); }
+  #bkList button { text-align: left; padding: 6px 8px; }
+  #bkList .orig { border-color: #e2a33b; }
+  #tilePlus .plusBtn { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; font-size: 20px; line-height: 1;
+    background: rgba(20, 24, 30, .25); color: #c9ced6; border: 2px solid #9aa1ab; cursor: pointer; z-index: 6; padding: 0; }
+  #tilePlus .plusBtn:hover { background: rgba(200, 206, 214, .2); color: #fff; border-color: #fff; }
+  #rTiles .tileRow { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; padding: 1px 0; }
+  #rTiles .tileRow button { padding: 0 6px; }
+.bldCat.on{background:#e07a2f;color:#fff}
+</style>
+
+</head>
+<body>
+<dialog id="errDialog">
+  <h3 style="margin:0 0 6px">道路を生成できませんでした</h3>
+  <div id="errMsg" style="white-space:pre-wrap;max-width:520px;margin-bottom:10px"></div>
+  <div class="muted" style="font-size:12px;margin-bottom:10px">「無理やり引く」は、範囲の重なりや交差の角度などのチェックを緩めて作ります。地形の張り直しがうまくいかない所は穴になることがあります（あとで取り消せます）。</div>
+  <div style="text-align:right;display:flex;gap:8px;justify-content:flex-end"><button id="errForce">⚠ 無理やり引く</button><button id="errOk">OK</button></div>
+</dialog>
+<dialog id="bldDialog" style="width:min(92vw,980px)">
+  <h3 style="margin:0 0 6px">置き換えるタイルを選ぶ</h3>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="bldCat on" data-c="megaland">砂漠</button><button class="bldCat" data-c="arctic">北極</button><button class="bldCat" data-c="mainland">メイン</button><button class="bldCat" data-c="islands">島しょ</button><span style="flex:1"></span><button id="bldAll">全部選ぶ</button><button id="bldNone">全部外す</button></div>
+  <div style="max-height:70vh;overflow:auto"><canvas id="bldMap" style="width:100%;cursor:crosshair;touch-action:none"></canvas></div>
+  <div style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;align-items:center"><span id="bldSelInfo" class="muted"></span><button id="bldClose" class="primary">決定</button></div>
+</dialog>
+<dialog id="bkDialog">
+  <h3 style="margin:0 0 6px">バックアップに戻す</h3>
+  <div class="muted" id="bkTile" style="margin-bottom:8px"></div>
+  <div id="bkList" style="max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:4px;min-width:420px"></div>
+  <div style="margin-top:10px;display:flex;justify-content:space-between;gap:8px"><button id="bkDeleteAll" title="すべてのタイルのバックアップ（ROM の sw_editor_backups フォルダと、このブラウザに残した MOD のバックアップ）を削除します">🗑 バックアップを全部削除</button><button id="bkClose">閉じる</button></div>
+</dialog>
+<header id="bar">
+  <span class="title">SW マップエディタ</span>
+  <span class="modes"><button id="modeStamp" class="mode on" title="モデルをスタンプのように置く">🧱 スタンプ</button><button id="modeRoad" class="mode" title="点を打って道路を引く">🛣 道路</button><button id="modeTerrain" class="mode" title="ブラシで地形の頂点を上げ下げする">⛰ 地形</button><button id="modeGim" class="mode" title="ドア・シャッター・照明・スイッチを、動き（ロジック）ごと置く">🚪 仕掛け</button><button id="modeRail" class="mode" title="線路（RailPoint）に沿って線路のメッシュを敷く">🚆 鉄道</button></span>
+  <button id="btnOpen">📂 フォルダを開く</button>
+  <input type="file" id="dirInput" webkitdirectory multiple hidden>
+  <button id="btnMod" title="保存先のMODフォルダ（%AppData%\Stormworks\data\mods\名前）を選びます">📦 MODフォルダ</button>
+  <span id="modName">MOD未選択</span>
+  <button id="btnModClose" hidden title="MOD を外して、ROM のタイルだけを表示します（次に開いたときも MOD なし）">✕ MODを外す</button>
+  <button id="btnModResume" hidden></button>
+  <button id="btnSave" class="primary" disabled>💾 XMLを書き出す</button>
+  <button id="btnSaveRom" class="romsave" disabled title="テスト用：ゲーム本体の rom フォルダに直接書き込みます（元のタイルXMLは .bak に残します）">⚠ ROMに直接書き出す</button>
+  <label title="保存するとき、ゲーム内の地図（data/tiles/タイル名_map_geometry.bin：陸・浅い海・等高線）も今の地形から作り直します。ゲームの元の地図は最初の 1 回だけ .bak に残します"><input type="checkbox" id="saveMap" checked> 🗺 地図も更新</label>
+  <button id="btnLlm" title="LLM（Claude など）から、作業フォルダ sw_llm の commands.json を通してエディタを操作します">🤖 LLM：未設定</button>
+  <button id="btnRomBackup" disabled title="保存・書き出しの前に自動で残したバックアップに戻します（MOD・ROM）">↺ バックアップに戻す</button>
+  <span id="stampOpts" class="opts">
+  <span class="sep"></span>
+  <label><input type="checkbox" id="snapOn" checked> スナップ</label>
+  <select id="snapSize" title="スナップ間隔 (m)">
+    <option>0.1</option><option>0.25</option><option selected>0.5</option><option>1</option>
+    <option>2</option><option>5</option><option>10</option>
+  </select>
+  <label>回転刻み <select id="rotStep"><option>1</option><option>5</option><option>15</option><option>45</option><option selected>90</option></select>°</label>
+  <label title="置くときにモデルの底面を地面に合わせる"><input type="checkbox" id="groundOn" checked> 底面を接地</label>
+  <label title="xxx_phys.phys があれば当たり判定も一緒に書き出す"><input type="checkbox" id="physOn" checked> 当たり判定も</label>
+  </span>
+  <label><input type="checkbox" id="seaOn" checked> 海面</label>
+  <label title="地形に 5m ごとの等高線（25m ごとに太線、青は海面 0m）"><input type="checkbox" id="contourOn"> 等高線</label>
+  <label title="地形やタイルのメッシュの三角形の辺を線で表示"><input type="checkbox" id="wireOn"> メッシュ</label>
+  <span id="status">フォルダを開いてください</span>
+</header>
+
+<main>
+  <aside id="left">
+    <h3>タイル</h3>
+    <div class="pad"><input type="search" id="tileSearch" placeholder="タイル名で絞り込み"></div>
+    <div id="tileList"></div>
+    <h3 style="border-top:1px solid var(--line)">表示中のタイル</h3>
+    <div id="shownTiles" class="pad" style="max-height:40%;overflow:auto;font-size:12.5px"><span class="muted">タイルを開くと、ここに並びます。地図の外周の「＋」で隣のタイルを連結できます。</span></div>
+  </aside>
+
+  <section id="view">
+    <canvas id="c" tabindex="0"></canvas>
+    <div id="modeBadge"></div>
+    <div id="coords">—</div>
+    <div id="ptHint" hidden></div>
+    <div id="tilePlus"></div>
+    <div id="help">
+      <b>視点</b> 左ドラッグ:回転 / 右ドラッグ:平行移動 / ホイール:ズーム / ダブルクリック:そこを注視<br>
+      <b>スタンプ</b> アセットを選ぶ → クリックで配置（連続OK） / R・Q・E:回転 / Esc・右クリック:終了<br>
+      <b>選択</b> クリック:選ぶ / Shift＋クリック:追加・外す / Shift＋ドラッグ:囲んで選ぶ<br>
+      <b>選択中</b> 矢印:水平移動 / PgUp・PgDn:上下 / Q・E:回転 / F:注視 / Del:削除 / Ctrl+D:複製 / Ctrl+Z:元に戻す
+    </div>
+    <div id="llmBanner" hidden style="position:absolute;z-index:40;left:50%;top:12px;transform:translateX(-50%);background:#1d232b;border:1px solid #4a5563;border-radius:8px;padding:10px 12px;max-width:560px;box-shadow:0 4px 16px rgba(0,0,0,.4);font-size:13px">
+      <div style="margin-bottom:6px">🤖 <b>LLM 用の作業フォルダを作りますか？</b><br><span class="muted" style="font-size:12px">このエディタの HTML を置いてあるフォルダを選ぶと、その中に <code>sw_llm</code> フォルダ（指示ファイル・結果・画像・説明書）を作ります。Claude などの LLM が、そのフォルダを通してエディタを操作できるようになります。</span></div>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><button id="llmMake" class="primary">📁 フォルダを選んで作る</button><button id="llmLater">今はしない</button><button id="llmNever">今後聞かない</button></div>
+    </div>
+    <div id="welcome">
+      <div class="box">
+        <h2>Stormworks スタンプエディタ</h2>
+        Stormworks のインストールフォルダ（例: <code>…\steamapps\common\Stormworks</code>）か、
+        その中の <code>rom</code> フォルダを選んでください。<br>
+        タイルを選ぶと3Dで表示され、右のパレットからモデルをスタンプのように置けます。
+        書き出したXMLは元のタイルXMLに「stamp_」で始まるメッシュを足したものです。
+        <div class="btns">
+          <button id="btnResume" class="primary" hidden></button>
+          <button id="btnOpen2" class="primary">📂 フォルダを開く</button>
+          <button id="btnOpen3">別の方法で開く（読み込み専用）</button>
+        </div>
+        <p class="muted">一度選んだフォルダ（とMODフォルダ）はブラウザが覚えるので、次回からは選び直さなくて済みます。<br>
+        ゲームのファイルは読み込むだけで、書き換えません。<br>
+        保存先は「📦 MODフォルダ」で選びます（例: <code>%AppData%\Stormworks\data\mods\自分のMOD名</code>）。
+        MODの中に同じ名前のタイルXMLを置くと、ゲームはromの代わりにそれを読み込みます。</p>
+      </div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <div id="assetPane">
+      <h3>アセット</h3>
+      <div class="pad">
+        <input type="search" id="assetSearch" placeholder="モデル名で絞り込み（例: house, crane）">
+        <div style="display:flex; gap:6px; align-items:center">
+          <select id="assetCat" style="flex:1"></select>
+          <label title="component_ / arrow_ / equipment_ などの部品・UI用メッシュを隠す"><input type="checkbox" id="hideParts" checked> 部品類を隠す</label>
+        </div>
+      </div>
+      <div id="prefabBox" class="pad" style="border-bottom:1px solid var(--line)">
+        <details class="rdetail" id="dSets" open><summary>📦 登録したセット</summary>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:3px"><button id="prefabAdd" style="flex:1" disabled title="選んでいるメッシュ（と、その範囲にある仕掛け＝ドア・照明・スイッチのロジック）をセットとして登録します">＋ 選択を登録</button></div>
+          <div id="prefabList" style="display:flex;flex-direction:column;gap:3px;margin-top:4px;max-height:180px;overflow:auto"><span class="muted" style="font-size:12px">メッシュを複数選んで「＋ 選択を登録」を押すと、ここからまとめて置けます</span></div>
+        </details>
+        <details class="rdetail" id="dPrim"><summary>🧱 図形（色つきの箱・柱）を置く</summary>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:3px;font-size:12px">
+            <select id="primKind"><option value="box">直方体</option><option value="prism3">三角柱</option><option value="prism5">五角柱</option><option value="prism6">六角柱</option><option value="prism8">八角柱</option><option value="prism24">円柱</option></select>
+            幅<input type="number" id="primW" value="4" step="0.5" min="0.05" style="width:3.6em">
+            高<input type="number" id="primH" value="3" step="0.5" min="0.05" style="width:3.6em">
+            奥<input type="number" id="primD" value="4" step="0.5" min="0.05" style="width:3.6em">
+            <input type="color" id="primCol" value="#b8b2a6" style="width:2.4em;padding:0">
+            <button id="primPlace" title="この大きさ・色の図形をスタンプとして置きます（当たり判定つき）。置いたあとも、選ぶと右下で大きさ・色を変えられます">置く</button>
+          </div>
+        </details>
+        <details class="rdetail" id="dTown"><summary>🏘 建物づくり（ばらす・街の建物）</summary>
+          <div style="display:flex;flex-direction:column;gap:4px;margin-top:3px">
+          <button id="stockSplit" disabled style="flex:1" title="複数の建物が 1 つになったメッシュを選んで押すと、1 棟ずつのメッシュ（と当たり判定）にばらして、アセットの「sw_stock」に登録します">🏘 選んだメッシュを 1 棟ずつにばらして登録</button>
+          <button id="townMake" style="flex:1" title="家・アパート・店・ビル・倉庫などの外観だけの建物（当たり判定つき）を、アセットの一覧に出します。クリックで置けます。メッシュは保存したときに書き出します">🏠 街の建物（オリジナルアセット）を一覧に出す</button>
+          <label style="font-size:12px" title="ばらした建物を置くとき、元の建物にあった扉・シャッター・照明などのロジックも、建物からの相対位置で一緒に置きます（建物を動かすと付いてきます）"><input type="checkbox" id="stockLogic" checked> 建物ストックを置くとき、扉・シャッターなども一緒に置く（相対座標で追従）</label>
+          </div>
+        </details>
+      </div>
+      <div id="assetGrid"></div>
+    </div>
+    <div id="roadPane" hidden>
+      <h3>道路</h3>
+      <div class="pad road">
+        <div class="muted">地形の上をクリックして、始点 → 中継点 → 終点の順に点を打ちます。打った点（球）をクリックすると選択できます。</div>
+        <label>プリセット <select id="rPreset"></select></label>
+        <div class="row ptype" style="padding:0">
+          <span class="muted">次に打つ点</span>
+          <button id="rTypeGround" class="ptbtn on">⛰ 地表</button><button id="rTypeElev" class="ptbtn">🌉 高架</button>
+        </div>
+        <div id="rTiles" style="margin:4px 0"></div>
+        <div class="row" style="padding:0;gap:6px"><span id="rLogInfo" class="muted" style="flex:1">記録済みの道路はありません</span><button id="rSplit" title="紫の線をクリックした位置で記録した道路を分け、分岐点（ひし形）を作ります（Shift＋クリックでも可）">✂ 分岐点</button><button id="rLogClear" disabled title="吸着用の記録だけを消します（地形はそのまま）">記録を消す</button></div>
+        <div class="row" style="padding:0;gap:6px;margin:2px 0"><span class="muted">線路メッシュ</span>
+          <select id="rRail" title="線路の位置はタイルXMLの RailPoint（train_tracks）から割り出します"><option value="keep" selected>保持する（道路でけずらない）</option><option value="free">保持しない（変更可）</option></select>
+          <button id="rRailPaint" disabled title="読み込んでいるタイルの線路（道床・レール）を、まわりの地面の色で塗りつぶします（形はそのまま）">線路を地形の色で塗る</button></div>
+        <label style="margin:2px 0"><input type="checkbox" id="rRailShow" checked> 線路の位置（RailPoint）を表示 <span id="rRailInfo" class="muted"></span></label>
+        <div id="rSelInfo" class="info sel">点を選択していません</div>
+        <label>高さの決め方 <select id="rHeightMode"><option value="points" selected>打った点の高さを通す</option><option value="terrain">地形に沿わせて自動で決める</option></select></label>
+        <details class="rdetail"><summary>詳しい設定</summary>
+        <label>車道の幅 <input type="number" id="rLane" value="7" step="0.5" min="2"> m</label>
+        <label>車線数 <input type="number" id="rLanes" value="2" step="1" min="1" max="8"></label>
+        <label>路肩（片側） <input type="number" id="rShoulder" value="1.5" step="0.5" min="0"> m</label>
+        <label>法面の勾配 1 : <input type="number" id="rSlope" value="1.5" step="0.1" min="0.3"> （縦1に対する横）</label>
+        <label>最大勾配 <input type="number" id="rGrade" value="8" step="0.5" min="0.5"> %</label>
+        <label title="「地形に沿わせて自動で決める」のときだけ使います">高さのならし <input type="number" id="rSmooth" value="40" step="5" min="0"> m</label>
+        <label>法面の最大幅 <input type="number" id="rMaxDay" value="50" step="5" min="5"> m</label>
+        <label title="新しく高架の点を打つときの、地面からの高さ">高架の高さ（地面から） <input type="number" id="rElev" value="10" step="1" min="2"> m</label>
+        <label title="道が地面より深く潜るところ（真ん中と両端の地面がどれもこの深さより上）を、自動でトンネルにします。入口の手前は法面で切り通し、入口はコンクリの坑門と張り出した覆い、中はコンクリの覆いと照明"><input type="checkbox" id="rTunnel" checked> 深い切り通しはトンネルにする（地面から <input type="number" id="rTunnelD" value="8" step="1" min="5" style="width:4em"> m より深いところ）</label>
+        <label>橋脚の間隔 <input type="number" id="rPier" value="25" step="1" min="6"> m</label>
+        <label title="粗いほど三角形（頂点）が減ります。カーブや法面は角ばります">カーブ・法面の細かさ <select id="rDetail"><option value="fine">細かい（2m ごと）</option><option value="normal" selected>標準（最大 12m・8°ごと）</option><option value="coarse">粗い（最大 20m・14°ごと）</option></select></label>
+        <label>区画線 <select id="rLines"><option value="std">中央線・車線境界・外側線</option><option value="edge">外側線だけ</option><option value="none">なし</option></select></label>
+        <label>路面 <select id="rSurface"><option value="asphalt">アスファルト</option><option value="gravel">砂利</option></select></label>
+        <label>ガードレール <select id="rGuard"><option value="bridge_fill">高架と高い盛土</option><option value="bridge">高架だけ</option><option value="none">なし</option></select></label>
+        </details>
+        <label style="margin:4px 0"><input type="checkbox" id="rPhysView"> 当たり判定の箱（シャドウ）を表示</label>
+        <div id="rStats" class="info" style="font-size:11.5px"></div>
+        <div id="roadInfo" class="info">点: 0</div>
+        <div class="row btns" style="padding:0">
+          <button id="rUndoPt">最後の点を消す</button><button id="rClear">点をすべて消す</button>
+        </div>
+        <button id="rBuild" class="primary">🛣 道路を生成（Enter）</button>
+        <button id="rUndoTerrain" disabled>↶ 道路を取り消す</button>
+        <div class="muted">生成した道路は「MODに保存」で、地形メッシュ・当たり判定ごと MOD に書き出されます（MODフォルダが必要です）。</div>
+      </div>
+    </div>
+    <div id="railPane" hidden>
+      <h3>鉄道</h3>
+      <div class="pad road">
+        <button id="railDraw" class="primary">✏ 線路を引く</button>
+        <div id="railDrawPane" hidden>
+          <div class="muted">地形の上をクリックして、始点 → 中継点 → 終点の順に点を打ちます。打った点（球）をクリックすると選択できます。「線路を生成」で、道床（盛土・切土・高架）・線路メッシュ・RailPoint・当たり判定をまとめて作ります。</div>
+          <label style="margin:2px 0" title="平行線・分岐・延長・自動追従の吸着をすべて切り、クリックした位置にそのまま点を打ちます。Alt を押しながらクリックしても、その点だけ吸着しません"><input type="checkbox" id="railFree"> ✋ 吸着しない（自由に点を打つ・Alt＋クリックでも）</label>
+          <label style="margin:2px 0" title="既存の線路のまわりに、線路の間隔ごとの平行な線（グリッド）を出し、点をそこへ吸着させます。吸着した点どうしの間は、隣の線路のカーブに沿って引きます"><input type="checkbox" id="rGatch" checked> 平行グリッドに吸着（複線・並行線路を引きやすくする）</label>
+          <label style="margin:2px 0" title="平行線に吸着させた点のあとは、次の点を遠く（隣の線路から 80 m 以内）に打っても、隣の線路のつながりに沿った平行線の上に置き、間を自動で埋めます"><input type="checkbox" id="rAutoFollow" checked> 隣の線路に沿って自動で走らせる（始点を平行線に吸着させたら、終点は遠くてもよい）</label>
+          <label style="margin:2px 0" title="引いた線路に日本式の架線柱（柱だけ）を立てます。単線は片持ちのブラケット、複線は門型、3 線以上は太いトラスの門型に自動で切り替わります（隣の線路との間隔で判断）。線路を引く・取り消すたびに作り直します"><input type="checkbox" id="railPoles"> ⚡ 架線柱を立てる（日本式）</label>
+          <label style="margin:2px 0">線路の間隔 <input type="number" id="rGatchGap" value="5.0" step="0.1" min="3" style="width:60px"> m</label>
+          <div class="muted" style="font-size:11.5px">既存の線路に近づけると、間隔ごとの平行線（水色）が出て、点が吸着します（高さも隣の線路にそろえます）。線路の上に始点・終点を打つと分岐になります（黄色の輪）。</div>
+          <div class="row ptype" style="padding:0">
+            <span class="muted">次に打つ点</span>
+            <button id="railTypeGround" class="ptbtn on">⛰ 地表</button><button id="railTypeElev" class="ptbtn">🌉 高架</button>
+          </div>
+          <label>高さの決め方 <select id="railHeightMode"><option value="points">打った点の高さを通す</option><option value="terrain" selected>地形に沿わせて自動で決める</option></select></label>
+          <details class="rdetail"><summary>詳しい設定</summary>
+            <label>道床の幅 <input type="number" id="railBedW" value="4.6" step="0.1" min="3.2"> m</label>
+            <label>最大勾配 <input type="number" id="railGrade" value="3" step="0.5" min="0.5"> %</label>
+            <label title="「地形に沿わせて自動で決める」のときだけ使います">高さのならし <input type="number" id="railSmoothH" value="120" step="10" min="0"> m</label>
+            <label>法面の勾配 1 : <input type="number" id="railSlope" value="1.5" step="0.1" min="0.3"> （縦1に対する横）</label>
+            <label>法面の最大幅 <input type="number" id="railMaxDay" value="120" step="10" min="5"> m</label>
+            <label title="新しく高架の点を打つときの、地面からの高さ">高架の高さ（地面から） <input type="number" id="railElev" value="8" step="1" min="2"> m</label>
+            <label title="道が地面より深く潜るところ（真ん中と両端の地面がどれもこの深さより上）を、自動でトンネルにします。入口の手前は法面で切り通し、入口はコンクリの坑門と張り出した覆い、中はコンクリの覆いと照明"><input type="checkbox" id="railTunnel" checked> 深い切り通しはトンネルにする（地面から <input type="number" id="railTunnelD" value="8" step="1" min="5" style="width:4em"> m より深いところ）</label>
+            <label>橋脚の間隔 <input type="number" id="railPier" value="20" step="1" min="6"> m</label>
+          </details>
+          <div id="railSelInfo" class="info sel">点を選択していません</div>
+          <div id="railPtInfo" class="info">点: 0</div>
+          <div class="row btns" style="padding:0"><button id="railUndoPt">最後の点を消す</button><button id="railClearPts">点をすべて消す</button></div>
+          <button id="railBuild" class="primary">🚆 線路を生成（Enter）</button>
+          <div id="poleInfo" class="info" style="font-size:11.5px"></div>
+        </div>
+        <button id="platDraw">🚉 プラットホームを置く</button>
+        <button id="railUndoTrack" disabled title="線路を引いた・道路を引いた・地形を変えた操作を、新しいものから 1 つずつ戻します（表示中のすべてのタイル）">↶ 取り消す</button>
+        <div id="platPane" hidden>
+          <div class="muted">線路の近くをクリックすると、線路の横（ホームの端が線路の中心から下の距離）に吸着します。点を並べて「ホームを設置」で、点の並びに沿ってホームを置きます。カーブも線路に沿います。</div>
+          <label>ホームの幅 <input type="number" id="platW" value="3.3" step="0.5" min="1.5"> m</label>
+          <label>ホームの高さ（レール面から） <input type="number" id="platH" value="1.1" step="0.05" min="0.2"> m</label>
+          <label>線路の中心からホームの端まで <input type="number" id="platEdge" value="1.7" step="0.05" min="1.2"> m</label>
+          <details class="rdetail" id="dPlatMore"><summary>屋根・端・カーブの設定</summary>
+            <label title="カーブでは車体が内側（中ほど）・外側（前後の端）にはみ出すので、その分ホームを離します。0 にすると離しません">カーブの余裕：車両の長さ <input type="number" id="platCarLen" value="22" step="1" min="0" style="width:4em"> m</label>
+            <label>端をすぼめる長さ <input type="number" id="platTaper" value="12" step="1" min="4"> m・先端の幅 <input type="number" id="platTaperTip" value="2" step="0.1" min="0.6"> m</label>
+            <label>ホーム屋根の高さ（ホームの上面から屋根の下まで） <input type="number" id="platRoofH" value="4.8" step="0.1" min="2.5"> m</label>
+            <label>屋根の線路側への張り出し（ホームの端から） <input type="number" id="platRoofOver" value="1.0" step="0.1" min="0"> m</label>
+          </details>
+          <div id="platInfo" class="info">点: 0</div>
+          <div class="row btns" style="padding:0"><button id="platUndoPt">最後の点を消す</button><button id="platClear">点をすべて消す</button></div>
+          <button id="platBuild" class="primary">🚉 ホームを設置（Enter）</button>
+          <button id="platUndo" disabled>↶ ホームを取り消す</button>
+          <div class="muted" style="font-size:11.5px">置いたホームの縁に出る「＋」をクリックすると、部品（屋根・階段・高架駅舎・こ線橋・フェンス・駅名標など）を足せます。赤い「＋」はホームの端の処理、水色の「＋」は島式ホームの真ん中です。</div>
+        </div>
+        <label style="margin-top:6px"><input type="checkbox" id="railTagShow" checked> トレインタグ（RailPoint）を表示</label>
+        <div class="muted" style="font-size:11.5px"><span style="color:#4fd1ff">●</span> 上げた点　<span style="color:#ffd933">●</span> なじませ中　<span style="color:#ff4033">●</span> 上げていない端　<span style="color:#4de659">●</span> 隣のタイルと一緒に上げた端　<span style="color:#c9a0ff">●</span> 引いた線路</div>
+        <div id="railTagInfo" class="muted" style="font-size:11.5px"></div>
+        <details class="rdetail" id="railReplace"><summary>🚆 既存の線路を Sgauge に置き換える</summary>
+        <div class="muted">表示中のタイル（開いているタイルと「＋」で連結したタイル）の線路（RailPoint）に沿って、Sgauge 形の線路（レール・枕木）を敷きます。道床の台形は作りません。</div>
+        <label>RailPoint を上げる量 <input type="number" id="railRaise" value="0.47" step="0.01"> m</label>
+        <div class="muted" style="font-size:11.5px">枕木の上面は RailPoint の 0.34 m 下、レールの頂面は 0.04 m 上です。0.42 m 上げると、もとの地面から枕木が約 10 cm 出ます。</div>
+        <label title="線路メッシュだけを RailPoint からずらす量。マイナスにすると、敷いた線路に対して列車が上がります（車輪がレールに沈むときに）">線路メッシュの高さ補正 <input type="number" id="railMeshDy" value="-0.05" step="0.01"> m</label>
+        <label title="隣のタイルへ続く線路の端は上げずに、この距離をかけて高さをなじませます（段差で列車が跳ねないように）。隣のタイルも「＋」で表示して一緒に置き換えると、つながる端はなじませずに両方とも上げます">タイルの端でなじませる距離 <input type="number" id="railRamp" value="50" step="5" min="0"> m</label>
+        <label>曲線 <select id="railSmooth"><option value="0">RailPoint を直線で結ぶ</option><option value="2" selected>なめらかにする（2 m ごと）</option><option value="1">なめらかにする（1 m ごと）</option></select></label>
+        <label title="地形に描かれた道床（ベージュ）とレール（こげ茶）を、引いた線路と同じ濃いめのグレーに塗り替えます。地形のメッシュも書き出します"><input type="checkbox" id="railGrey" checked> 地形の道床をグレーに塗り替える</label>
+        <label title="置き換えた線路（Sgauge）にも、日本式の架線柱（柱だけ）を立てます。単線・複線・3 線以上で形が変わります"><input type="checkbox" id="railPolesOld"> ⚡ 架線柱も立てる</label>
+        <button id="railApply">🚆 線路を置き換える（表示中のタイル）</button>
+        <button id="railUndo">↶ 置き換えを取り消す（RailPoint の高さも戻す）</button>
+        <div id="railInfo" class="info" style="font-size:11.5px">まだ置き換えていません</div>
+        </details>
+        <div class="muted">「ROMに直接書き出す」か MOD への保存で、線路のメッシュ（meshes/sw_rails）・地形・タイル XML（RailPoint）を書き出します。</div>
+      </div>
+    </div>
+    <div id="platMenu" style="position:fixed;z-index:50;background:#1d232b;border:1px solid #444c56;border-radius:6px;padding:6px;display:none;flex-direction:column;gap:4px;min-width:230px;max-width:300px;max-height:calc(100vh - 16px);overflow-y:auto;box-shadow:0 6px 24px rgba(0,0,0,.45)">
+      <div class="muted" style="font-size:11.5px" id="platMenuTitle">ここに部品を足す</div>
+      <div class="muted" style="font-size:11px;margin-top:2px">ホームの上</div>
+      <button data-part="bench">🪑 ベンチ</button>
+      <button data-part="lamp">💡 照明（柱と蛍光灯）</button>
+      <button data-part="waiting">🏠 待合室（ガラス張り）</button>
+      <button data-part="roof10">⛱ ホーム屋根（ここの前後 10 m）</button>
+      <button data-part="roofAll">⛱ ホーム屋根（端から端まで）</button>
+      <button data-part="bridge">🌉 こ線橋（線路をまたいで向こうへ）</button>
+      <button data-part="sign">🪧 駅名標（ここ）</button>
+      <div class="muted" style="font-size:11px;margin-top:2px" data-conc="1">高架駅舎（橋上駅舎）</div>
+      <button data-part="stairs" data-conc="1">🪜 階段（上の駅舎へ）</button>
+      <button data-part="concourse" data-conc="1">🏢 階段の上に高架駅舎をかける</button>
+      <div style="display:flex;gap:3px;flex-wrap:wrap" data-group="conc">
+        <button data-part="concLen+" title="線路の向きに 4 m 長く">長く</button><button data-part="concLen-" title="線路の向きに 4 m 短く">短く</button>
+        <button data-part="concFar+" title="線路の向こう側へ 4 m 広げる">向こうへ＋</button><button data-part="concFar-">向こう−</button>
+        <button data-part="concOut+" title="ホームの外側へ 4 m 広げる">外へ＋</button><button data-part="concOut-">外−</button>
+      </div>
+      <div style="display:flex;gap:3px;flex-wrap:wrap" data-group="conc">
+        <button data-part="exitFar" title="駅舎の、線路の向こう側の端から地上へ下りる階段">⬇ 向こう側へ地上階段</button><button data-part="exitOut" title="駅舎の外側の端から地上へ下りる階段">⬇ 外側へ地上階段</button>
+      </div>
+      <div class="muted" style="font-size:11px;margin-top:2px" data-edge="1">ホームの外側の縁</div>
+      <button data-part="fenceAll" data-edge="1">🧱 フェンス（ホームの端から端まで）</button>
+      <button data-part="fence10" data-edge="1">🧱 フェンス（ここから 10 m）</button>
+      <button data-part="house" data-edge="1">🏠 駅舎（出入口・階段つき）をここに</button>
+      <button data-part="entrance" data-edge="1">🚪 入口（階段と屋根）をここに</button>
+      <button data-part="ekibiru" data-edge="1">🏬 駅ビル（ホームの外側に 5 階建て）</button>
+      <div class="muted" style="font-size:11px;margin-top:2px" data-edge="1">ホームそのもの</div>
+      <button data-part="opposite" data-edge="1">🚉 反対側にホームを足す（背中合わせ）</button>
+      <button data-part="widen" data-edge="1">↔ ホームを広げる（反対側へ +1 m）</button>
+      <button data-part="narrow" data-edge="1">↔ ホームを狭める（−1 m）</button>
+      <button data-part="ext5" data-endonly="1">➡ ホームを延長（線路に沿って 5 m）</button>
+      <button data-part="ext10" data-endonly="1">➡ ホームを延長（線路に沿って 10 m）</button>
+      <button data-part="endFence" data-endonly="1">🧱 端にフェンス（ホームの幅いっぱい）</button>
+      <button data-part="taper" data-endonly="1">◢ 先をすぼめる（線路のカーブに沿って細くする）</button>
+      <button data-part="endReset" data-endonly="1">↺ この端のフェンス・すぼめを外す</button>
+      <button data-part="close">✕ やめる</button>
+    </div>
+    <div id="terrPane" hidden>
+      <h3>地形</h3>
+      <div class="ttabs">
+        <button class="ttab" data-t="real">🗾 実在の地形から</button><button class="ttab" data-t="flat">🏝 フラットアイランド</button><button class="ttab" data-t="blender">🗻 Blender</button><button class="ttab on" data-t="edit">⛰ 地形の編集</button>
+      </div>
+      <div class="pad road">
+        <div class="tpage" data-t="real" hidden>
+          <div class="muted" style="font-size:11.5px">国土地理院の標高タイルから、砂漠（arid_island_X_Y）のタイル全部の地形を作り直して MOD に書き出します。範囲の外の砂漠は海にします。元の砂漠の建物・線路・町は消えます（MOD なのでゲーム本体はそのまま）。出典：国土地理院 標高タイル</div>
+          <label>範囲 <select id="realPreset"><option value="tokaido">東京〜名古屋（東海道・関東・伊豆）</option><option value="kansai_kanto">姫路〜銚子（関西・中部・関東、羽田・成田・静岡空港）</option><option value="kanto_fuji">東京・伊豆・富士山・房総（羽田・成田・静岡空港）</option></select></label>
+          <label title="範囲に空港がある時（羽田・成田・静岡）：ゲームの飛行場の一式（滑走路・格納庫・作業台・照明・購入できる基地）を、実際の場所と滑走路の向きで置き、地形を平らにします"><input type="checkbox" id="realAirports" checked> ✈ 空港を置く</label>
+          <label title="砂漠の島は端がでこぼこで、長方形の中に 30 か所タイルが無い所があります（ゲームでは海）。チェックすると、その場所にも新しいタイルを書き出します。ただし 2026-11-28 のテストでは、ゲームは新しい位置のタイルを読まず、穴（何もない所）になりました。ふつうは外したままに"><input type="checkbox" id="realFill"> ▦ 欠けた場所にもタイルを作る（ゲームは読まない）</label>
+          <div class="rgrid">
+            <span>西（経度）</span><input type="number" id="realWest" value="136.45" step="0.05"><span>東（経度）</span><input type="number" id="realEast" value="140.45" step="0.05">
+            <span>南（緯度）</span><input type="number" id="realSouth" value="34.55" step="0.05"><span>北</span><span style="font-size:11px">縦横比から自動</span>
+            <span>タイル X</span><input type="number" id="realX0" value="3"><span>〜</span><input type="number" id="realX1" value="29">
+            <span>タイル Y</span><input type="number" id="realY0" value="3"><span>〜</span><input type="number" id="realY1" value="14">
+            <span title="横の縮尺に対して、高さを何倍にするか。1 で実際と同じ比率（富士山 約 280 m）、2 で 約 560 m">高さの強調（倍）</span><input type="number" id="realExag" value="2" step="0.25" min="0.5"><span>陸の最低（m）</span><input type="number" id="realBase" value="3" step="0.5" min="0">
+            <span>格子（m）</span><input type="number" id="realCell" value="20" step="5" min="10"><span>海の深さ（m）</span><input type="number" id="realDepth" value="30" step="5" min="5">
+          </div>
+          <button id="realPreview" class="primary">① 標高を読み込んで確認</button><div class="row btns" style="padding:0"><button id="realWrite" disabled>② MOD に書き出す</button><button id="realWriteRom" disabled title="ゲームの rom を直接書き換えます。タイルごとにバックアップを取り、最初の 1 回だけ元のファイルを .bak に残します">③ ⚠ ROM に上書き</button></div>
+          <button id="realExport" title="標高は読み込み直さず、今の砂漠のタイル（ROM に上書きして、線路や道路を引いたもの）を全部 MOD にまとめます。MOD に古い砂漠のタイルがあっても、ROM の今の状態で上書きします。配布用">📦 今の砂漠 347 枚を一括で MOD に書き出す</button>
+          <button id="realMaps" title="地形は変えずに、ゲーム内の地図（陸・浅い海・等高線）だけを今の砂漠のタイルの地形から作り直して ROM に書き込みます。元の地図は最初の 1 回だけ .bak に残します">🗺 地図だけ作り直す（砂漠 全部・ROM）</button>
+          <div id="realInfo" class="info" style="font-size:11.5px;white-space:pre-line"></div>
+          <canvas id="realCanvas" style="width:100%;display:none;border-radius:6px"></canvas>
+        </div>
+        <div class="tpage" data-t="blender" hidden>
+          <div class="muted" style="font-size:11.5px">Blender で作った地形のメッシュで、選んだタイルの地形を置き換えます。今の地形を Blender 用に書き出して、いじってから戻すこともできます（Blender では X が東・Y が北・Z が上）。メッシュは上から見た格子で拾い直すので、崖の張り出しや洞窟は表せません。</div>
+          <button id="bldOpenMap" class="primary">🗺 地図を開いてタイルを選ぶ</button>
+          <div id="bldSelInfo2" class="muted" style="font-size:11.5px"></div>
+          <div style="font-size:12px">ファイル（.glb / .obj）</div><input type="file" id="bldFile" accept=".glb,.obj" style="width:100%">
+          <div style="font-size:12px">大きさ</div><select id="bldMode" style="width:100%"><option value="center">原寸（範囲の真ん中に置く）</option><option value="fit">選んだ範囲に合わせる</option><option value="abs">書き出した位置のまま（往復用）</option></select>
+          <div style="font-size:12px">地形の色</div><select id="bldColor" style="width:100%"><option value="auto">高さと傾きから自動で塗る</option><option value="keep">ファイルの色のまま</option></select>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:12px"><span>高さの倍率</span><input type="number" id="bldHmul" value="1" step="0.1" min="0.1"><span>格子（m）</span><select id="bldCell"><option>10</option><option selected>20</option><option>25</option><option>50</option></select><span>海の深さ（m）</span><input type="number" id="bldSea" value="30" step="5" min="5"></div>
+          <label><input type="checkbox" id="bldZup"> Z が上のまま書き出した OBJ（Blender の「上：Z」）</label>
+          <label><input type="checkbox" id="bldClear"> 地形以外のメッシュ（建物・線路・スタンプなど）も消す</label>
+          <label><input type="checkbox" id="bldTrees" checked> 置き換えたタイルの木を撤去する（浮いたり埋まったりするので）</label>
+          <div class="row btns" style="padding:0"><button id="bldImportMod">MOD に取り込む</button><button id="bldImportRom" title="ゲームの rom を直接書き換えます。タイルごとにバックアップを取ります">⚠ ROM に取り込む</button></div>
+          <button id="bldExport" title="選んだタイルの今の地形を、1 つの .glb にして保存します">⬇ 選んだタイルを Blender 用に書き出す（.glb）</button>
+          <div id="bldInfo" class="info" style="font-size:11.5px"></div>
+        </div>
+        <div class="tpage" data-t="flat" hidden>
+          <div class="muted" style="font-size:11.5px">開いているタイルの地形を、平らな四角い箱の島に置き換えます（木は撤去。建物などのメッシュはそのまま）。保存すると反映、Ctrl+Z で戻せます。</div>
+          <label>範囲 <select id="flatRange"><option value="island">元の島の大きさ（水面より上の部分）＋ マージン</option><option value="tile">タイルいっぱい − マージン</option></select></label>
+          <label>マージン <input type="number" id="flatMargin" value="5" step="1" min="0" style="width:4em"> m　上面の高さ（海面から） <input type="number" id="flatTop" value="5" step="0.5" min="1" style="width:4em"> m</label>
+          <label>水面下の深さ <input type="number" id="flatDepth" value="20" step="5" min="2" style="width:4em"> m　格子 <input type="number" id="flatCell" value="10" step="1" min="2" style="width:4em"> m</label>
+          <button id="flatMake">🏝 フラットアイランドに置き換える</button>
+        </div>
+        <div class="tpage" data-t="edit">
+        <button id="bleedFix" title="線路の道床・道路の色と、草の色が 1 つの三角形の中でまじってにじんで見える所を、三角形ごとに 1 色にそろえます（開いているタイル全体。Ctrl+Z で戻せます）">🧹 色のにじみを直す（道床・道路のまわり）</button>
+        <div class="muted">地形の上を左ドラッグでブラシをかけます。頂点の高さだけを動かします（三角形は増えません）。Ctrl＋左ドラッグで視点を回せます。</div>
+        <div class="row ptype" style="padding:0;flex-wrap:wrap;gap:4px">
+          <button class="tbrush ptbtn on" data-b="raise" title="なだらかに盛り上げる">⤒ 盛る</button><button class="tbrush ptbtn" data-b="lower" title="なだらかに掘り下げる">⤓ 下げる</button><button class="tbrush ptbtn" data-b="flatten" title="指定した高さにならす（Alt＋クリックで高さを拾う）">▭ 平坦</button><button class="tbrush ptbtn" data-b="smooth" title="でこぼこをならす">≈ ならす</button>
+        </div>
+        <div class="muted" style="margin-top:4px">補修（メッシュ表示が自動でオンになります）</div>
+        <div class="row ptype" style="padding:0;flex-wrap:wrap;gap:4px">
+          <button class="tbrush ptbtn" data-b="vmove" title="頂点をクリックして選び、ドラッグで上下（Shift＋ドラッグで水平）。PageUp/PageDown でも上下">⊙ 頂点を動かす</button><button class="tbrush ptbtn" data-b="split" title="辺をクリックすると、その位置で辺を分けて三角形を増やします">✂ 辺を分割</button><button class="tbrush ptbtn" data-b="fill" title="穴のまわりの辺を 3 本（または隣り合う 2 本を選んで Enter）選ぶと面を張ります。赤い辺は穴の縁です">◺ 面を埋める</button><button class="tbrush ptbtn" data-b="paint" title="面をクリック・ドラッグで塗ります。Alt＋クリックで面の色を拾います">🖌 面を塗る</button><button class="tbrush ptbtn" data-b="collapse" title="飛び出した辺をクリックすると、クリックした側の端点に寄せて辺をつぶします（細い三角形が消えます）。Shift＋クリックで、その辺に接する面を消します">⨯ 辺を消す</button>
+        </div>
+        <div id="tPaintRow" class="row" style="padding:0;gap:6px;margin:2px 0;flex-wrap:wrap"><span class="muted">塗る色</span><span id="tPaintSw" style="display:inline-block;width:22px;height:16px;border:1px solid #888;background:rgb(77,77,62)"></span><span id="tPalette" style="display:inline-flex;gap:3px;flex-wrap:wrap"></span></div>
+        <div id="tVert" class="row" style="padding:0;gap:4px;margin:2px 0" hidden><span class="muted">頂点</span> X <input type="number" id="tvx" step="0.5" style="width:70px"> Y <input type="number" id="tvy" step="0.5" style="width:70px"> Z <input type="number" id="tvz" step="0.5" style="width:70px"></div>
+        <div id="tRepInfo" class="info" style="font-size:11.5px" hidden></div>
+        <label>ブラシの半径 <input type="number" id="tRadius" value="30" step="5" min="2"> m（[ ] キーで増減）</label>
+        <label>強さ <input type="range" id="tRate" min="1" max="20" value="6"> <span id="tRateV">6</span></label>
+        <label>平坦にする高さ <input type="number" id="tFlatY" value="10" step="0.5"> m <button id="tPick" title="次にクリックした場所の高さを拾います（Alt＋クリックでも可）">スポイト</button></label>
+        <label style="margin:2px 0"><input type="checkbox" id="tTrees" checked> 木の高さを地面に合わせる</label>
+        <div class="row" style="padding:0;gap:6px;margin:2px 0"><span class="muted">線路メッシュ</span>
+          <select id="tRail" title="道路モードの設定と連動します"><option value="keep" selected>保持する（動かさない）</option><option value="free">保持しない（変更可）</option></select>
+          <button id="tRailPaint" disabled title="読み込んでいるタイルの線路（道床・レール）を、まわりの地面の色で塗りつぶします（形はそのまま）">線路を地形の色で塗る</button></div>
+        <label style="margin:2px 0"><input type="checkbox" id="tRailShow" checked> 線路の位置（RailPoint）を表示 <span id="tRailInfo" class="muted"></span></label>
+        <div class="muted" style="font-size:11.5px">動かさないもの：道路・高架・岩や構造物・タイルの外周<span id="tRailNote">・線路</span></div>
+        <div id="tTiles" style="margin:4px 0"></div>
+        <div id="tInfo" class="info">頂点: —</div>
+        <button id="tUndo" disabled>↶ 取り消す（Ctrl+Z）</button>
+        <div class="muted">編集した地形は「MODに保存」で、地形メッシュ・当たり判定ごと書き出されます。</div>
+        </div>
+      </div>
+    </div>
+    <div id="gimPane" hidden>
+      <h3>仕掛け</h3>
+      <div class="pad road">
+        <div class="muted">選んでから地図をクリックすると、動き（ロジック）ごと置けます。照明はクリックした面から少し離して、スイッチは壁に貼りつけて置きます。</div>
+        <div id="gimPalette" class="row ptype" style="padding:0;flex-wrap:wrap;gap:4px"></div>
+        <datalist id="gimLabels"><option>Light</option><option>Lights</option><option>Door</option><option>Switch</option><option>Shutter</option></datalist>
+        <label style="margin:4px 0 0"><input type="checkbox" id="gimVanOn" checked> 元からある仕掛けを表示 <span id="gimVanInfo" class="muted"></span></label>
+        <div class="muted" style="font-size:11px">箱：押すところ（<span style="color:#ffa040">橙</span> ワークベンチ・<span style="color:#46c8ff">水色</span> 扉・<span style="color:#ffe066">黄</span> 照明）　線：操作するもの　茶色の箱：作業エリア</div>
+        <div id="gimProps" style="display:flex;flex-direction:column;gap:3px;margin-top:6px"></div>
+        <div class="muted" style="font-size:11.5px;margin-top:6px">黄色い点：元からある照明　水色の線：スイッチと操作するもの<br>書き出すとタイル XML に「swe番号_」で始まる要素として入ります（読み込み直すと仕掛けとして戻ります）。</div>
+      </div>
+    </div>
+    <div id="inspector">
+      <h3>選択中のオブジェクト</h3>
+      <div id="insEmpty">置いたオブジェクトをクリックすると、ここで位置を微調整できます。</div>
+      <div id="insBody" hidden>
+        <div id="insName"></div>
+        <div class="row"><label>X</label><button data-ax="x" data-d="-1">−</button><input type="number" id="ix" step="0.1"><button data-ax="x" data-d="1">＋</button></div>
+        <div class="row"><label>Y（高さ）</label><button data-ax="y" data-d="-1">−</button><input type="number" id="iy" step="0.1"><button data-ax="y" data-d="1">＋</button></div>
+        <div class="row"><label>Z</label><button data-ax="z" data-d="-1">−</button><input type="number" id="iz" step="0.1"><button data-ax="z" data-d="1">＋</button></div>
+        <div class="row"><label>回転Y°</label><button data-ax="r" data-d="-1">−</button><input type="number" id="ir" step="15"><button data-ax="r" data-d="1">＋</button></div>
+        <div id="insPrim" hidden style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;font-size:12px;margin:2px 0">🧱
+          幅<input type="number" id="ipW" step="0.5" min="0.05" style="width:3.6em">
+          高<input type="number" id="ipH" step="0.5" min="0.05" style="width:3.6em">
+          奥<input type="number" id="ipD" step="0.5" min="0.05" style="width:3.6em">
+          <input type="color" id="ipCol" style="width:2.4em;padding:0">
+        </div>
+        <div class="row"><label>移動刻み</label>
+          <select id="nudge"><option>0.01</option><option>0.05</option><option selected>0.1</option><option>0.25</option>
+            <option>0.5</option><option>1</option><option>5</option><option>10</option></select> m
+        </div>
+        <div class="row btns"><button id="btnDup">複製 Ctrl+D</button><button id="btnDel" class="danger">削除 Del</button></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+window.addEventListener('error', function (e) { var s = document.getElementById('status'); if (s) s.textContent = 'エラー: ' + (e.message || e); });
+window.addEventListener('unhandledrejection', function (e) { var s = document.getElementById('status'); if (s) s.textContent = 'エラー: ' + (e.reason && e.reason.message || e.reason); });
+</script>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
