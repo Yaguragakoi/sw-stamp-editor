@@ -1,0 +1,37 @@
+# SW マップエディタ — 開発メモ（1.0 以降）
+
+このリポジトリの `src/` が正本。`sw-stamp-editor.html` / `index.html` はビルドした完成品。
+作業環境は消えることがあるので、**更新のたびに src とこのメモも一緒に push する**。
+
+## 経緯
+- 0.x のソースは作業環境ごと失われた（2026-12）。0.x の完成品（コミット 4118d1b）から復元したのが今の src。
+  - 古い版のソース（約 1 万行）と字句を突き合わせて、名前とコメントの大半を戻した。`app_kS` のような `モジュール名_xx` の名前は、元の名前が分からなかったもの。
+  - 復元した直後のビルドは、アプリ部分の字句の列が 0.x と一致することを確認した。
+- 0.x の完成品は `/v0/`（ブランチ `v0.9`）に残してある。道路の記録（localStorage）と保存ファイルの形式は 0.x と同じ。
+
+## ビルドとテスト
+- `npm ci` → `npm run build`（dist/sw-stamp-editor.html）→ `sw-stamp-editor.html` と `index.html` にコピー。
+- `npm test`：22 種類の合成地形で、穴・通り道の土・高架の埋没・NaN が 0 か。
+- `SEED=… node tests/lab/real.mjs src/road.js <出力> <本数> <地形の .mesh …>`：実地形に乱数で引く。**坑門・高架をさわったら、種を変えて数回まわす**（合成地形だけでは見つからない欠陥が多い）。
+- `gcc -O3 -march=native -ffast-math -o /tmp/render tests/lab/render.c -lm` → `python3 tests/lab/shots.py <出力> out.png 名前:カメラxyz,注視点xyz …` で絵にする。
+- `python3 tests/browser.py <html> <rom の親> <png の頭>`：本物の画面で道路・線路の生成と取り消しを通す。
+
+## ファイル
+- app.js：画面・保存・鉄道やホームの配置（大きいまま。分割は未着手）
+- road.js：計画（planRoad）・地上の地形（roadRun）・高架（bridgeRun）・交差点・書き出し
+- tunnel.js：寸法・複線化（joinTunnel）・坑門まわりの地形（carveSpecs）・覆い（tunnelMesh）
+- rail.js：線路・踏切・ホーム・駅／ terrain.js：スカルプト／ town.js：町／ gimmick.js：仕掛け／ llm.js：LLM 用の説明とブリッジ／ real.js・places.js・mapgeo.js・terrainio.js：実地形・地名・地図・入出力
+
+## 高架とトンネルの地形（1.0 で直したこと）
+- 高架が丘に当たる所は groundBuriedDeck で地上に切り替え、深ければトンネルになる。既存の高架につなぐ端は高架のまま。
+- prm.autoBridge（m）：それより高い盛り土を高架に（bridgeDeepFill）。0 でしない。画面の既定はオフ。
+- 坑門の格子は、始点側は s=0、終点側は s=L にそろえる（sLines）。端数は真ん中のマス。ずれると壁の線をまたぐマスが坑口をふさぐ。
+- 格子の対角線は、マスの真ん中の本当の高さに近い向きを選ぶ（ギザギザ防止）。
+- 大きな三角形は splitTouched で変えるところだけに分けてから外す（丸ごと外すと、張り直す範囲の外に穴が開く）。
+- 近くに別のトンネルがあるときは、溝と斜面の範囲を limA / limB で止める。
+- 急な面（崖）を切り取った所も格子で張り直す（steep）。
+- roadRun：高架につながる端の先には、もとの地面の点を足して張る。張り残しは restore でもとの地形を切り出して戻す。
+
+## 未対応
+- 高架駅（elevated ホーム・下り階段・高架下駅舎）の試作コードは作業環境と一緒に失われた。作り直しが必要。
+- 地上の線路が高さ 36 m 以上の谷を通るときの端の土の壁（autoBridge を使えば高架になる）。

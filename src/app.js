@@ -12733,7 +12733,8 @@ const roadPrm = () => {
     railKeep: $("rRail").value === "keep",
     railSegs: railSegs(),
     tunnel: $("rTunnel").checked,
-    tunnelDepth: +$("rTunnelD").value || 8
+    tunnelDepth: +$("rTunnelD").value || 8,
+    autoBridge: state.autoBridge ?? ($("rAutoBr").checked ? +$("rAutoBrH").value || 10 : 0)
   };
 };
 // 線路を引くときの設定（道路の仕組みで道床を作る。設定は鉄道モードの欄から）
@@ -12763,10 +12764,14 @@ function railPrm() {
     railSegs: railSegs(),
     tunnel: $("railTunnel").checked,
     tunnelDepth: +$("railTunnelD").value || 8,
+    autoBridge: state.autoBridge ?? ($("railAutoBr").checked ? +$("railAutoBrH").value || 10 : 0),
     railWiden: (+$("rGatchGap").value || NEWTRACK.gap) * 1.35,
     railBedHalf: NEWTRACK.bedHalf,
     railTop: NEWTRACK.rpAboveBed
   };
+}
+for (let id of ["rAutoBr", "rAutoBrH", "railAutoBr", "railAutoBrH"]) {
+  $(id).addEventListener("change", () => updateRoadPreview());
 }
 Object.values(PRESET_FIELDS).forEach(id => {
   $(id).addEventListener("change", () => {
@@ -13198,9 +13203,9 @@ const PROBLEM_TEXT = {
   portal: "既存のトンネルの坑口の前に食い込みます（坑口から 36 m・左右 16 m は避けてください）",
   corridor: "切り通し・盛り土が、高さの違う既存の道路・線路にかかります（ずらすか、高架・トンネルで越えてください）",
   grade: "最大勾配を超えています",
-  slope: "法面が「法面の最大幅」の中で地面に届きません",
+  slope: "法面が「法面の最大幅」の中で地面に届きません（谷なら「高い盛り土は高架にする」か、高架の点を使ってください）",
   curve: "カーブが急すぎて、道路の幅が内側で折り返します",
-  buried: "高架の桁が地面に埋まります（高さを上げるか、地表の点にしてください）"
+  buried: "高架の路面が、既存の高架とのつなぎ目で地面に埋まります（高さを上げてください）"
 };
 function addLine(arr, mat, cols) {
   let g = new THREE.BufferGeometry();
@@ -15450,7 +15455,6 @@ function updatePlusButtons() {
 }
 
 // 右の欄の折りたたみ（<details id>）の開閉を覚えておく
-// テスト用フック
 try {
   let KEY = "sw-ui-details";
   let saved = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -16070,6 +16074,7 @@ Object.assign(llmOps, {
     state.allowConflict = !!o.allowConflict;
     state.trackDouble = o.double ? +o.double : 0;
     state.tunnelRanges = Array.isArray(o.tunnels) ? o.tunnels : null;
+    state.autoBridge = o.autoBridge != null ? +o.autoBridge || 0 : null;
     state.noTerrain = o.terrain === false;
     let r = pts.some(l => l[2] !== undefined && l[2] !== null);
     let value = $("railHeightMode").value;
@@ -16084,6 +16089,7 @@ Object.assign(llmOps, {
       state.allowConflict = false;
       state.trackDouble = 0;
       state.tunnelRanges = null;
+      state.autoBridge = null;
       state.noTerrain = false;
       $("railHeightMode").value = value;
     }
@@ -16147,6 +16153,7 @@ Object.assign(llmOps, {
     state.inLlm = true;
     state.allowConflict = !!o.allowConflict;
     state.tunnelRanges = Array.isArray(o.tunnels) ? o.tunnels : null;
+    state.autoBridge = o.autoBridge != null ? +o.autoBridge || 0 : null;
     try {
       await generateRoad();
     } finally {
@@ -16154,6 +16161,7 @@ Object.assign(llmOps, {
       state.inLlm = false;
       state.allowConflict = false;
       state.tunnelRanges = null;
+      state.autoBridge = null;
       $("rHeightMode").value = value;
     }
     let st = $("status").textContent;
@@ -17365,6 +17373,8 @@ const llm = llm_K2({
   ops: llmOps
 });
 window.__swEditor = {
+    setRailDraw,
+    undoRoad,
   getRealField: () => getRealField,
   roadConflicts,
   tunnelCoreAt,
