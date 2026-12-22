@@ -52,6 +52,9 @@ def light(T,C):
                 r=np.stack([o,u,v_],1);n2=np.cross(r[:,2]-r[:,0],r[:,1]-r[:,0]);bad=(n2*nr).sum(1)<0;r[bad]=r[bad][:,[0,2,1]];OT.append(r);OC.append(col(SL,len(r)))
     A=np.concatenate([T[keep]]+OT);D=np.concatenate([C[keep]]+OC);return A,D,len(run),len(slp)
 if __name__=='__main__':
+    mk=O+'/_light_done'
+    if os.path.exists(mk): sys.exit('もう軽くしてある')   # 2 回かけると形が崩れる
+    open(mk,'w').write('1')
     tot=[0,0];G=collections.defaultdict(list)
     for f in glob.glob(O+'/meshes/sw_rails/*_tracks_*.mesh'): m=re.match(r'(.*_tracks_[0-9a-z]+)_(\d+)\.mesh$',os.path.basename(f));G[m[1]].append(int(m[2]))
     for g,ks in sorted(G.items()):
@@ -64,3 +67,9 @@ if __name__=='__main__':
         for k in ks[N:]: s,q=re.subn(r'[\t ]*<mesh [^>]*file_name="meshes/sw_rails/'+re.escape(f'{g}_{k}')+r'\.mesh"[^>]*>[\s\S]*?</mesh>[\t ]*\r?\n?','',s);assert q==1,(g,k,q);os.remove(f'{O}/meshes/sw_rails/{g}_{k}.mesh')
         open(xf,'w').write(s)
     print('線路の三角形',tot[0],'→',tot[1])
+    # 架線柱：細い部材の小口（1 辺 7 cm 以下の面）は見えないので省く
+    a0=a1=0
+    for f in glob.glob(O+'/meshes/sw_rails/*poles*.mesh'):
+        dem.M=O+'/';T,C=dem.load(os.path.relpath(f,O));T=np.asarray(T,float);C=np.asarray(C);C=(C[:,0] if C.ndim==3 else C)[:,:3].astype(np.uint8);L=np.linalg.norm(T-np.roll(T,1,1),axis=2).max(1);k=L>.115;a0+=len(T);a1+=int(k.sum())
+        if not k.all() and k.any(): geo.write_mesh(T[k],C[k],f)
+    print('架線柱の三角形',a0,'→',a1)

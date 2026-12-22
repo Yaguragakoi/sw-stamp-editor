@@ -61,7 +61,7 @@ def good(p,rl=8.):
 def foot(c,ez,b,st=1.3):
     ex=np.array([ez[1],-ez[0]]);u,v=np.meshgrid(np.r_[np.arange(-b[0]+.35,b[1]-.35,st),b[1]-.35],np.r_[np.arange(.35,b[2]-.2,st),b[2]-.2]);return c+ex*u.reshape(-1,1)+ez*v.reshape(-1,1)
 def put(l,c,ez,y,k=None): V,P,LT=V_[k or tile(c)];l.place(c,ez,y,V,P,LT)
-STP=[]   # 通りの点
+STP=[];STC=[]   # 通りの点
 # マリーナ：岸をさがす
 import shore
 def wet(p):
@@ -111,6 +111,8 @@ def ribbon(pts,ys,hw,av,V,P):
 def wires(P0,V,side):
     """電柱と電線（当たり判定なし）"""
     P0=[q for q in P0 if KRD.query(q[0])[0]>.45]
+    if STC:   # ほかの通りの上に立てない
+        A_=np.concatenate(STC);P0=[q for q in P0 if (np.hypot(A_[:,0]-q[0][0],A_[:,1]-q[0][1])>A_[:,2]+.1).all()]
     K=[]
     for (x,z),y,n in P0:
         geo.cyl(V,x,z,.15,y-.4,y+8.2,(140,136,128),5,top=False);n=np.array(n);
@@ -210,7 +212,7 @@ def city(name,F,R,PZ):
         d,k=KRD.query(p)
         if d<hw*.5+1.6: return 'R'
         h=good(p,8.2 if hw<3.3 else 9.)
-        if h is None or KF.query(p)[0]<2.2: return 'x'
+        if h is None or KF.query(p)[0]<2.2 or taken(p): return 'x'   # もう建物や別の街の通りがある所は通さない
         return h
     LN=[]
     for kind in('u','v'):   # u：横（v 一定）、v：縦（u 一定）
@@ -294,7 +296,9 @@ def city(name,F,R,PZ):
             while j<len(P_)-1 and kk[j]==kk[i]: j+=1
             if j-i>=1: V,P,LT=V_[kk[i]];ribbon(P_[i:j+1],y[i:j+1],hw,av,V,P)
             i=j
-        for v in np.arange(-hw+.8,hw-.7,1.2): use(P_+nn*v)
+        qd=np.arange(0,d[-1]+.4,.8);PD=np.c_[np.interp(qd,d,P_[:,0]),np.interp(qd,d,P_[:,1])];ND=np.c_[np.interp(qd,d,nn[:,0]),np.interp(qd,d,nn[:,1])]   # すき間なく「通り」にする
+        for v in np.arange(-hw+.7,hw-.69,.6): use(PD+ND*v)
+        STC.append(np.c_[PD,np.full(len(PD),hw)])
         STP.append((name,P_))
     # 目印
     C0=np.array([F.w(0,15)])[0];LMk=[]
