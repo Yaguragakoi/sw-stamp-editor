@@ -21,3 +21,4 @@ for x in "dep_ins sp_dep2 insert_dep" "out_brg swb insert_brg" "out_lake swl ins
 python3 fix26.py
 python3 ../town/pave.py /home/claude/out5
 python3 unpole.py /home/claude/out5
+python3 light.py /home/claude/out5

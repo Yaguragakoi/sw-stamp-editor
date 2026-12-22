@@ -538,14 +538,48 @@ function railAlong(n, t, e = {}) {
   let seg = r.seg;
   let fr = r.fr;
   let h = (x, y, _) => [t[x][0] + fr[x].lat[0] * y, t[x][1] + _, t[x][2] + fr[x].lat[1] * y];
+  // まっすぐな所は長い 1 本に（弦からのずれ 7 mm まで、長さ 16 m まで）
+  let unit = (a, b) => {
+    let l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+    return [(b[0] - a[0]) / l, (b[2] - a[2]) / l];
+  };
+  let cuts = [0];
+  while (cuts[cuts.length - 1] < o - 1) {
+    let v = cuts[cuts.length - 1];
+    let w = v + 1;
+    for (; w < o - 1; w++) {
+      let a = t[v];
+      let d = [0, 1, 2].map(k => t[w + 1][k] - a[k]);
+      let L = Math.hypot(...d);
+      if (L > 16 || L < 1e-6) {
+        break;
+      }
+      let far = false;
+      for (let k = v + 1; k <= w && !far; k++) {
+        let p = [0, 1, 2].map(q => t[k][q] - a[q]);
+        let u = (p[0] * d[0] + p[1] * d[1] + p[2] * d[2]) / (L * L);
+        far = Math.hypot(p[0] - d[0] * u, p[1] - d[1] * u, p[2] - d[2] * u) > 0.007;
+      }
+      if (far) {
+        break;
+      }
+    }
+    cuts.push(w);
+  }
   for (let x of [-1, 1]) {
     let y = x * i.g;
     let _ = v => v / 2;
     let M = [[y - _(i.footW), i.footY], [y + _(i.footW), i.footY], [y + _(i.webW), i.webBot], [y + _(i.webW), i.webTop], [y + _(i.head2W), i.headBot], [y + _(i.head2W), i.headY], [y + _(i.headW), i.top], [y - _(i.headW), i.top], [y - _(i.head2W), i.headY], [y - _(i.head2W), i.headBot], [y - _(i.webW), i.webTop], [y - _(i.webW), i.webBot]];
-    for (let v = 0; v < o - 1; v++) {
-      let w = seg[v];
+    for (let q = 0; q < cuts.length - 1; q++) {
+      let v = cuts[q];
+      let v1 = cuts[q + 1];
+      let w = v1 === v + 1 ? seg[v] : unit(t[v], t[v1]);
       let S = [-w[1], w[0]];
       for (let A = 0; A < M.length; A++) {
+        // レールの底と頭の下は見えないので張らない
+        if (A === 0 || A === 3 || A === 9) {
+          continue;
+        }
         let [b, E] = M[A];
         let [R, C] = M[(A + 1) % M.length];
         let P = R - b;
@@ -557,7 +591,7 @@ function railAlong(n, t, e = {}) {
         let L = I / z;
         let k = -P / z;
         let N = [S[0] * L, k, S[1] * L];
-        quad(n, [h(v, b, E), h(v + 1, b, E), h(v + 1, R, C), h(v, R, C)], N, A === 6 ? s.top : A === 5 || A === 7 ? s.head : s.rail);
+        quad(n, [h(v, b, E), h(v1, b, E), h(v1, R, C), h(v, R, C)], N, A === 6 ? s.top : A === 5 || A === 7 ? s.head : s.rail);
       }
     }
     if (!closed) {
@@ -579,7 +613,8 @@ function railAlong(n, t, e = {}) {
   }
   let u = f[o - 1];
   let d = Math.max(1, Math.round(u / i.slPitch));
-  let p = [[-i.slHalf, i.slTop], [-i.slSlopeHalf, i.slTop], [-i.slMidHalf, i.slMid], [i.slMidHalf, i.slMid], [i.slSlopeHalf, i.slTop], [i.slHalf, i.slTop]];
+  // 枕木の上は 3 枚（端 → 真ん中のくぼみ → 端）
+  let p = [[-i.slHalf, i.slTop], [-i.slMidHalf, i.slMid], [i.slMidHalf, i.slMid], [i.slHalf, i.slTop]];
   let sleeperBot = e.sleeperBot ?? i.slBot;
   let m = 0;
   for (let x = 0; x < d; x++) {
@@ -601,7 +636,7 @@ function railAlong(n, t, e = {}) {
       let k = z - P;
       let N = Math.hypot(L, k);
       let Z = [v[0] * (-k / N), L / N, v[1] * (-k / N)];
-      quad(n, [S(A, C, P), S(b, C, P), S(b, I, z), S(A, I, z)], Z, R === 2 ? s.sleeperMid : s.sleeper);
+      quad(n, [S(A, C, P), S(b, C, P), S(b, I, z), S(A, I, z)], Z, R === 1 ? s.sleeperMid : s.sleeper);
     }
     quad(n, [S(A, i.slHalf, sleeperBot), S(b, i.slHalf, sleeperBot), S(b, i.slHalf, i.slTop), S(A, i.slHalf, i.slTop)], [v[0], 0, v[1]], s.sleeper);
     quad(n, [S(A, -i.slHalf, sleeperBot), S(A, -i.slHalf, i.slTop), S(b, -i.slHalf, i.slTop), S(b, -i.slHalf, sleeperBot)], [-v[0], 0, -v[1]], s.sleeper);
