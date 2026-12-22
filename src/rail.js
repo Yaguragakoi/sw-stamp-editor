@@ -3412,6 +3412,9 @@ function catenarySoup(n, t = {}) {
     let y = heightAt(g, m);
     if (y == null || !isFinite(y)) {
       return x - 0.6;
+    } else if (x - y > 4.6) {
+      // 高架：柱は桁の横に付ける
+      return x - 1.2;
     } else {
       return Math.min(y, x - 0.2);
     }
@@ -3423,7 +3426,10 @@ function catenarySoup(n, t = {}) {
   });
   // o から向き (wx, wz) の外側へ、立てられる所まで少しずつ離す
   let place = (o, wx, wz, y, own) => {
-    for (let r = POLE.off; r <= 8.6; r += 0.3) {
+    // 高架・橋の上では、高欄に刺さらないよう少し外から探す
+    let g = heightAt(o.x + wx * 5, o.z + wz * 5);
+    let r0 = g == null || !isFinite(g) || y - g > 2 ? POLE.off + 0.6 : POLE.off;
+    for (let r = r0; r <= 9.4; r += 0.3) {
       if (clear(o.x + wx * r, o.z + wz * r, y, own)) {
         return [o.x + wx * r, 0, o.z + wz * r];
       }
@@ -3506,6 +3512,9 @@ function catenarySoup(n, t = {}) {
         rail_z2(e, k, N, P + POLE.wire + 2.1, P + POLE.wire + 2.25, 0.2, POLE.dark);
         box(i, k - 0.17, k + 0.17, Z - 0.3, Math.min(Z + POLE.base, P + POLE.wire + 2.1), N - 0.17, N + 0.17, POLE.col, true);
         rail_wD(e, k, N, y.x, y.z, P);
+        if (Z === P - 1.2) {
+          rail_ys(e, [k, P - 1.25, N], [k + (y.x - k) * 0.35, P - 1.25, N + (y.z - N) * 0.35], 0.2, [128, 128, 124]);
+        }
         count.single++;
       } else {
         let L = place(I, -w, -tx, P, own);
@@ -3519,6 +3528,12 @@ function catenarySoup(n, t = {}) {
         let N = C.length >= 3;
         let Z = P + POLE.beam;
         rail_bD(e, i, L, k, Z, N);
+        for (let [u, v] of [[L, k], [k, L]]) {
+          if (u[1] === P - 1.2) {
+            let l = Math.hypot(v[0] - u[0], v[2] - u[2]);
+            rail_ys(e, [u[0], P - 1.25, u[2]], [u[0] + (v[0] - u[0]) / l * 1.2, P - 1.25, u[2] + (v[2] - u[2]) / l * 1.2], 0.2, [128, 128, 124]);
+          }
+        }
         for (let O of C) {
           rail_SD(e, [O.x, O.y, O.z], w, tx, Z, O.y);
         }

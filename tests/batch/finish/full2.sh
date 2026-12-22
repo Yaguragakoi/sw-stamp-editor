@@ -1,0 +1,19 @@
+# 川・新幹線のあとの仕上げ：out4 → out5
+cd /home/claude/coast2; B=/home/claude/out4
+sed -i "s#/home/claude/out2/#$B/#g" front.py dress.py; sed -i "s#^OUT='/home/claude/out[0-9]/'#OUT='$B/'#" ../yk/shore.py
+(cd ../yk && python3 shore.py | head -1)
+rm -rf ../out_front ../out_coast ../out_holes ../out_forest front_pts.npy ../out5
+python3 front.py /home/claude/out_front | grep -v arid | tr '\n' '|'; echo
+python3 dress.py /home/claude/out_coast | tail -2 | cut -c1-160
+python3 ../yk/sleeve.py $B /home/claude/out_slv
+python3 holes.py /home/claude/out_holes $B | cut -c1-250
+python3 forest.py /home/claude/out_forest $B
+cp -r $B ../out5
+python3 - <<'P'
+import re,json,os
+s=open('/home/claude/out_dep/data/tiles/arid_island_26_8.xml').read();I=dict(meshes=[],physics_meshes=[])
+for m in re.finditer(r'[\t ]*<(mesh|physics_mesh) id="sp_dep2[^"]*"[\s\S]*?</\1>',s): I['meshes' if m[1]=='mesh' else 'physics_meshes'].append(m[0])
+print({k:len(v) for k,v in I.items()});os.makedirs('/home/claude/dep_ins',exist_ok=True);os.system('rm -rf /home/claude/dep_ins/*; cp -r /home/claude/out_dep/meshes /home/claude/dep_ins/');json.dump({'arid_island_26_8':I},open('/home/claude/dep_ins/insert_dep.json','w'))
+P
+for x in "dep_ins sp_dep2 insert_dep" "out_brg swb insert_brg" "out_stn sws insert_stn" "out_slv swv insert_slv" "out_front swf insert_front" "out_coast swq insert_coast" "out_holes swh insert_holes" "out_forest sww insert_forest"; do set -- $x; [ -f ../$1/$3.json ] && python3 apply.py ../$1 ../out5 $2 $3.json; done
+python3 fix26.py

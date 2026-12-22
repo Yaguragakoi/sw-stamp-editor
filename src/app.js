@@ -1,4 +1,4 @@
-import { PROPS, boardMarks, nameBoard, nameSignMesh, propMesh } from "./station.js";
+import { putText, PROPS, boardMarks, nameBoard, nameSignMesh, propMesh } from "./station.js";
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import * as THREE from 'three';
@@ -7947,7 +7947,7 @@ function overheadIndex(nodes, T) {
       }
       return best;
     },
-    onPlat: (x, z) => plats.some(q => platDist(q, [x + T.ox, 0, z + T.oz]) < q.W / 2 + 0.35)
+    onPlat: (x, z) => (window.__swExtraPlat ? window.__swExtraPlat(x + T.ox, z + T.oz, T) : false) || plats.some(q => platDist(q, [x + T.ox, 0, z + T.oz]) < q.W / 2 + 0.35)
   };
 }
 
@@ -12204,7 +12204,7 @@ $("modeRail").onclick = () => setMode("rail");
 // ---------------------------------------------------------------------------
 function identifyTerrain(items) {
   let tile = state.tile.name.toLowerCase();
-  let re = new RegExp(`sw_roads/${tile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_r\\d+(_\\d+)?\\.mesh$`, "i");
+  let re = new RegExp(`sw_roads/${tile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_r[0-9a-z]+(_\\d+)?\\.mesh$`, "i");
   let stat = items.filter(i => !i.id.startsWith("stamp_"));
   let t = stat.filter(i => re.test(i.file));
   if (!t.length) {
@@ -16344,7 +16344,8 @@ Object.assign(llmOps, {
     state.roadPoints = [];
     state.roadSel = -1;
     // snap："ends"（既定：始点と終点だけ既存の線路に吸着＝分岐・延長・合流。間の点は書いたとおり）/ "all"（全部の点を吸着・平行線に沿わせる）/ "none"
-    let mode = o.free ? "none" : o.snap || "ends";
+    // 複線は中心線で引くので、中心を既存の線路に吸着させない（両側の線路の端とは、作るときに自動でつながる）
+    let mode = o.free || o.double ? "none" : o.snap || "ends";
     let free = $("railFree").checked;
     try {
       for (let i = 0; i < pts.length; i++) {
@@ -17690,6 +17691,7 @@ const llm = llm_K2({
   ops: llmOps
 });
 window.__swEditor = {
+  putText,
     setRailDraw,
     undoRoad,
   stationExits,
