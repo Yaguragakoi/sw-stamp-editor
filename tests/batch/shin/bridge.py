@@ -5,7 +5,9 @@ import geo,json,collections
 from scipy.spatial import cKDTree
 sys.argv=['x','/home/claude/out4']
 import stn
-r=np.load('rivers.npz');A,W=r['A'],r['W'];KA=cKDTree(A);S=rails('/home/claude/out2/')
+r=np.load('rivers.npz');A,W=r['A'],r['W'];LP_='/home/claude/lake/pts.npy'
+if os.path.exists(LP_): A=np.concatenate([A,np.load(LP_)])   # 浜名湖
+KA=cKDTree(A);S=rails('/home/claude/out2/')
 stn.shore.OUT='/home/claude/out4/';H4=stn.ht;HM2={}
 def H2(x,z):
     k=stn.tile((x,z))
@@ -16,7 +18,7 @@ def H2(x,z):
 SEG=[];nod=collections.defaultdict(list)
 for a,b in S:
     m=(a+b)/2
-    if KA.query([m[0],m[2]])[0]>90: continue
+    if KA.query([m[0],m[2]])[0]>110: continue
     l=np.hypot(b[0]-a[0],b[2]-a[2])
     if l<.05: continue
     t=(b-a)/l;N=np.array([-t[2],0,t[0]]);n=max(1,int(np.ceil(l/2)));ok=[]
@@ -24,6 +26,15 @@ for a,b in S:
         p=a+(b-a)*(i+.5)/n;lo=min(H4(*(p+N*v)[[0,2]]) for v in(-2.2,0,2.2));hi=H2(p[0],p[2]);ok.append(lo<p[1]-.95 and hi-lo>.4)
     for i in range(n):
         if ok[i] or (i and ok[i-1]) or (i<n-1 and ok[i+1]): SEG.append((a+(b-a)*i/n,a+(b-a)*(i+1)/n,t,N,ok[i]))
+if os.path.exists(LP_):   # 湖のそばで、水の上でない切れ端は橋にしない
+    KLK=cKDTree(np.load(LP_));C=np.array([(s[0]+s[1])/2 for s in SEG]);par=list(range(len(SEG)))
+    def fd(a):
+        while par[a]!=a: a=par[a]
+        return a
+    for i_,j_ in cKDTree(C).query_pairs(6.5): par[fd(i_)]=fd(j_)
+    wet=collections.defaultdict(bool)
+    for i_,c_ in enumerate(C): wet[fd(i_)]|=(H4(c_[0],c_[2])<.3 and H2(c_[0],c_[2])>-4.5) or KLK.query(c_[[0,2]])[0]>70
+    SEG=[s_ for i_,s_ in enumerate(SEG) if wet[fd(i_)]]
 C=np.array([(s[0]+s[1])/2 for s in SEG]);print('橋の長さ',sum(np.hypot(*(s[1]-s[0])[[0,2]]) for s in SEG))
 # 端：つながる区間が無い側
 E=np.array([s[k] for s in SEG for k in(0,1)]);KE=cKDTree(E)
@@ -75,3 +86,7 @@ for (X,Y),(v,h) in V.items():
     INS[t]=dict(meshes=[f'\t\t<mesh id="swb_b1_{k}" file_name="meshes/sw_shin/{os.path.basename(f)}">\n\t\t\t<transform/>\n\t\t</mesh>' for k,f in enumerate(fs)],physics_meshes=[f'\t\t<physics_mesh id="swb_b1_ph" file_name="meshes/sw_shin/{t}_b1.phys">\n\t\t\t<transform/>\n\t\t</physics_mesh>'])
 json.dump(INS,open(od+'/insert_brg.json','w'),ensure_ascii=False);print(len(INS),'タイル')
 np.save('/home/claude/shin/bridge_c.npy',C)
+if '--dbg' in sys.argv or os.environ.get('DBG'):
+    for i_,s_ in enumerate(SEG):
+        c_=C[i_]
+        if 12380<c_[0]<12640 and 2850<c_[2]<3150: print(c_.round(1),round(H4(c_[0],c_[2]),2),round(H2(c_[0],c_[2]),2),round(float(KLK.query(c_[[0,2]])[0]),1))

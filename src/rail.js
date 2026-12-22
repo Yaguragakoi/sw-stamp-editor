@@ -3576,4 +3576,87 @@ function catenarySoup(n, t = {}) {
     sections: f.length
   };
 }
-export { quad, BED_SLAB, BRIDGE_COL, COL, CONC_COL, EKIBIRU_COL, FENCE, HOUSE_COL, NEWTRACK, PLAT_COL, POLE, RAIL, ROOF, SG, SG_COL, SIGN_MESH, SIGN_PHYS, STN_COL, XING, XING_COL, bedSlab, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, cleanLine, concourseMesh, countRailHits, decodeJoined, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, fillGap, findCrossings, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, paintCrossingBeds, paintTrackBeds, parseTrackGraph, partObstacles, platEdgePath, platformMesh, railAlong, railCollision, railLine, raiseMap, refineNear, roofMesh, sgaugeRail, shiftTracks, splitSharp, stairsMesh, stationHouseMesh, stationSignMesh, straightRail, stripCrossing, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh };
+// 分岐で 2 本の線路がほとんど重なったまま長く続く所を見つける（見た目が崩れ、列車も振り分けに迷う）。
+// 戻り値：[{ id, x, z, overlap }]（overlap：1 m 離れるまでの長さ m）
+function flatBranches(nodes, limit = 30, reach = 80) {
+  let out = [];
+  let walk = (a, b) => {
+    let o = [nodes[a].p, nodes[b].p];
+    let len = Math.hypot(o[1][0] - o[0][0], o[1][2] - o[0][2]);
+    let seen = new Set([a, b]);
+    while (len < reach) {
+      let p = nodes[a].p;
+      let q = nodes[b].p;
+      let best = null;
+      for (let c of nodes[b].links) {
+        if (seen.has(c)) {
+          continue;
+        }
+        let r = nodes[c].p;
+        let l = Math.hypot(r[0] - q[0], r[2] - q[2]) || 1e-9;
+        let s = ((r[0] - q[0]) * (q[0] - p[0]) + (r[2] - q[2]) * (q[2] - p[2])) / l;
+        if (!best || s > best.s) {
+          best = { c, s, l };
+        }
+      }
+      if (!best || best.s <= 0) {
+        break;
+      }
+      len += best.l;
+      seen.add(best.c);
+      a = b;
+      b = best.c;
+      o.push(nodes[b].p);
+    }
+    return o;
+  };
+  let near = (x, z, L) => {
+    let d = Infinity;
+    for (let i = 1; i < L.length; i++) {
+      let [ax, , az] = L[i - 1];
+      let [bx, , bz] = L[i];
+      let dx = bx - ax;
+      let dz = bz - az;
+      let t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      d = Math.min(d, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return d;
+  };
+  for (let [id, n] of Object.entries(nodes)) {
+    if (n.links.length < 3) {
+      continue;
+    }
+    let worst = 0;
+    for (let i = 0; i < n.links.length; i++) {
+      for (let j = i + 1; j < n.links.length; j++) {
+        let a = nodes[n.links[i]].p;
+        let b = nodes[n.links[j]].p;
+        if ((a[0] - n.p[0]) * (b[0] - n.p[0]) + (a[2] - n.p[2]) * (b[2] - n.p[2]) <= 0) {
+          continue;
+        }
+        let A = walk(id, n.links[i]);
+        let B = walk(id, n.links[j]);
+        let s = 0;
+        let hit = null;
+        for (let k = 1; k < A.length && hit === null; k++) {
+          let l = Math.hypot(A[k][0] - A[k - 1][0], A[k][2] - A[k - 1][2]);
+          for (let u = Math.min(2, l); u <= l + 1e-6; u += 2) {
+            let t = u / (l || 1);
+            if (near(A[k - 1][0] + (A[k][0] - A[k - 1][0]) * t, A[k - 1][2] + (A[k][2] - A[k - 1][2]) * t, B) > 1) {
+              hit = s + u;
+              break;
+            }
+          }
+          s += l;
+        }
+        worst = Math.max(worst, hit === null ? s : hit);
+      }
+    }
+    if (worst > limit) {
+      out.push({ id, x: n.p[0], z: n.p[2], overlap: Math.round(worst) });
+    }
+  }
+  return out;
+}
+
+export { quad, BED_SLAB, BRIDGE_COL, COL, CONC_COL, EKIBIRU_COL, FENCE, HOUSE_COL, NEWTRACK, PLAT_COL, POLE, RAIL, ROOF, SG, SG_COL, SIGN_MESH, SIGN_PHYS, STN_COL, XING, XING_COL, bedSlab, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, cleanLine, concourseMesh, countRailHits, decodeJoined, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, fillGap, flatBranches, findCrossings, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, paintCrossingBeds, paintTrackBeds, parseTrackGraph, partObstacles, platEdgePath, platformMesh, railAlong, railCollision, railLine, raiseMap, refineNear, roofMesh, sgaugeRail, shiftTracks, splitSharp, stairsMesh, stationHouseMesh, stationSignMesh, straightRail, stripCrossing, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh };

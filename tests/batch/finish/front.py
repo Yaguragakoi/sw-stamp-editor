@@ -107,7 +107,11 @@ def plaza(L,T,big,LT,foot):
         for S_ in (L.V,L.P):
             S_.quad(*A,WK,(0,1,0))
             for i,j in ((0,3),(1,2)): S_.quad(A[i],A[j],(A[j][0],A[j][1]-3,A[j][2]),(A[i][0],A[i][1]-3,A[i][2]),(150,148,142),(-1 if i==0 else 1,0,0))
-stat=[]
+stat=[];PLZ=[]
+import pickle as _pk
+FIX={p['name']:p for p in json.load(open('/home/claude/road/plaza_fixed.json'))} if os.path.exists('/home/claude/road/plaza_fixed.json') else {}
+RDP=np.concatenate([np.array(v) for v in _pk.load(open('/home/claude/road/extra.pkl','rb'))[1].values()]) if os.path.exists('/home/claude/road/extra.pkl') else np.zeros((0,2))
+use(RDP)   # 新しい道路の上には何も置かない
 def cell_spot(n,S,maxr=1.7):
     x0,x1,z0,z1=SZ[n];hs=[]
     for a_ in np.linspace(x0-1,x1+1,5):
@@ -117,8 +121,7 @@ def cell_spot(n,S,maxr=1.7):
     return max(hs) if max(hs)-min(hs)<maxr else None
 def village(name,ex):
     got=[]
-    for k in range(900):
-        if len(got)>=9: break
+    for k in range(0):   # 家は town.py が並べる
         e=ex[rng.integers(len(ex))];r=rng.uniform(18,120);a=rng.uniform(-1.35,1.35);S=Site(e,r*math.sin(a),r*math.cos(a))
         if any(np.hypot(*(S.c-g))<16 for g in got): continue
         n=['shop_c','shop_a','house_gable_a','house_gable_b','house_gable_c','house_hip_a','house_hip_b','house_modern_a'][rng.integers(8) if r<60 else 2+rng.integers(6)];h=cell_spot(n,S)
@@ -127,7 +130,9 @@ def village(name,ex):
     return len(got)
 for name,ex in ST.items():
     big=name in BIG;mid=name in MID;best=None
-    for e in ex:
+    if name in FIX:   # 広場は道路とつないだ位置で固定
+        p_=FIX[name];c_=np.array(p_['c']);e=min((q for q in ex if np.dot(q['o'],p_['o'])>.99),key=lambda q:np.hypot(c_[0]-q['p'][0],c_[1]-q['p'][2]));q_=c_-[e['p'][0],e['p'][2]];o_=np.array(e['o']);d_=np.array([o_[1],-o_[0]]);best=(0,e,Site(e,float(q_@d_),float(q_@o_)),p_['T']-.06,float(q_@d_),float(q_@o_))
+    for e in ex if best is None else ():
         for v0 in (2,4,7,11,16):
             for u0 in (0,6,-6,12,-12,18,-18):
                 S=Site(e,u0,v0);a=24 if big else 19;b=46 if big else 34
@@ -139,12 +144,12 @@ for name,ex in ST.items():
                 if best is None or sc<best[0]: best=(sc,e,S,max(hi,h2),u0,v0)
     if best is None: stat.append(f'{name}: 広場なし・家 {village(name,ex)}');continue
     sc,e,S,top,u0,v0=best;V,P,LT=soup(tile(S.w(0,15)));L=Local(S);T=top+.06
-    plaza(L,T,big,LT,(-u0,-v0,e['p'][1]));L.put(V,P);_a,_b=(24,46) if big else (19,34);use([S.w(u,v) for u in np.arange(-_a,_a+1,3) for v in np.arange(0,22,3)]+[S.w(u,v) for u in np.arange(-_b,_b+1,3) for v in np.arange(22,29,2.5)])
+    plaza(L,T,big,LT,(-u0,-v0,e['p'][1]));PLZ.append(dict(name=name,c=[float(x) for x in S.c],d=[float(x) for x in S.d],o=[float(x) for x in S.o],T=float(T),b=46 if big else 34));L.put(V,P);_a,_b=(24,46) if big else (19,34);use([S.w(u,v) for u in np.arange(-_a,_a+1,3) for v in np.arange(0,22,3)]+[S.w(u,v) for u in np.arange(-_b,_b+1,3) for v in np.arange(22,29,2.5)])
     # 向かいの店
     A=(['zakkyo_a','office_a','zakkyo_b','store_a','zakkyo_a','mansion_a','shop_a'] if big else ['shop_a','zakkyo_a','store_a','shop_c','shop_b','apartment_a'] if mid else ['shop_c','store_a','shop_a','house_gable_a'])
     A=list(rng.permutation(A));W=[SZ[n][1]-SZ[n][0]+(1.2 if big else 2.4) for n in A];lim=2*(46 if big else 34)
     while sum(W)>lim: A.pop();W.pop()
-    u=-sum(W)/2;nb=0
+    use([S.w(a_,v_) for a_ in(-3.5,0,3.5) for v_ in np.arange(33,60,3)]);u=-sum(W)/2;nb=0
     def spot(n,u,v,face,maxr=2.2):
         x0,x1,z0,z1=SZ[n];hs=[]
         for a_ in np.linspace(x0,x1,4):
@@ -163,13 +168,14 @@ for name,ex in ST.items():
         u+=w
     # 裏の家
     H=['house_gable_a','house_gable_b','house_gable_c','house_hip_a','house_hip_b','house_modern_a','house_modern_b','apartment_b'];nh=0;used=[]
-    for v in (62,80) if (big or mid) else (58,):
+    for v in ():   # 裏の家は town.py が並べる
         for uu in np.arange(-44,45,15.5):
             n=H[rng.integers(8 if (big or mid) else 7)];uu2=uu+rng.uniform(-1.5,1.5);h=spot(n,uu2,v,1 if rng.random()<.5 else -1,1.7)
             if h and rng.random()<.85: building(n,S,uu2,v,h[0]+.05,-1,V,P);nh+=1
     stat.append(f'{name}: 高低差{top-0:.1f} 店{nb} 家{nh} v0={v0}')
-print('\n'.join(stat))
+print('\n'.join(stat));json.dump(PLZ,open('/home/claude/road/plaza.json','w'),ensure_ascii=False)
 FP=np.unique(np.concatenate([np.concatenate(v[0].P)[:,[0,2]] for v in SOUP.values()]).round(-1),axis=0);np.save('front_pts.npy',FP)
+_rs={(float(a),float(b)) for a,b in RDP};np.save('front_pts2.npy',np.array([q for v in _US.values() for q in v if (float(q[0]),float(q[1])) not in _rs]))
 INS={};os.makedirs(OUTD+'/meshes/sw_front',exist_ok=True)
 SITE={}
 for (X,Y),(V,P,LT) in SOUP.items():

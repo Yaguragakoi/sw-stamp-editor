@@ -26,7 +26,7 @@ for b in ('/home/claude/mod/','/home/claude/out4/'):
                     for u in np.arange(0,1,3/max(3,np.hypot(*(P_[q]-P_[i])))): rp.append(P_[i]+(P_[q]-P_[i])*u)
 rp=np.array(rp);
 pp=[]
-for f in g.glob('/home/claude/mod/meshes/sw_port/*.mesh'):
+for f in [q for q in g.glob('/home/claude/mod/meshes/sw_port/*.mesh') if '_dep2_' not in q]:
     m=re.search(r'island_(\d+)_(\d+)_',f);t,_=dem.load('meshes/sw_port/'+os.path.basename(f));pp.append(t.reshape(-1,3)[:,[0,2]]+center(int(m[1]),int(m[2])))
 pp=np.concatenate(pp);pp=np.unique(pp.round(-1),axis=0)
 ob=[]
@@ -38,6 +38,9 @@ for f in g.glob('/home/claude/mod/data/tiles/*.xml')+g.glob('/home/claude/out4/d
         q=[re.search(r'\b'+c+r'="([^"]*)"',e) for c in ('30','32')]
         if any(q): ob.append((o[0]+float(q[0][1] if q[0] else 0),o[1]+float(q[1][1] if q[1] else 0)))
 if os.path.exists('front_pts.npy') and 'front.py' not in sys.argv[0]: ob=np.concatenate([np.array(ob),np.load('front_pts.npy')])
+if os.path.exists('/home/claude/road/extra.pkl'): ob=np.concatenate([np.array(ob),np.concatenate([np.array(v) for v in pickle.load(open('/home/claude/road/extra.pkl','rb'))[1].values()])])
+if os.path.exists('/home/claude/town/pts.npy') and 'front.py' not in sys.argv[0]: ob=np.concatenate([np.array(ob),np.load('/home/claude/town/pts.npy')])
+pp=np.concatenate([pp,np.argwhere(np.load('/home/claude/yk/pad.npy')[::2,::2])[:,::-1]*10.-1000])
 KR,KP,KO=cKDTree(rp),cKDTree(pp),cKDTree(np.array(ob))
 def free(p,r=10,q=26,o=20): return KR.query(p)[0]>r and KP.query(p)[0]>q and KO.query(p)[0]>o
 # ---- 部品 ----

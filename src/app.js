@@ -12,7 +12,7 @@ import * as TerrainIO from './terrainio.js';
 import { COL_BALLAST, DETAIL, PRESETS, RAIL_COLS, RAIL_GREY, TerrainIndex, buildRoad, checkRoad, filterInstances, filterSoup, junctionPlan, paintRails, parseRailSegs, planRoad, railMask, repaintBeds, shadowSoup, tunnelDims, unifyBleed, visualSoup, writeMeshChunks, writePhys } from './road.js';
 import { Sculpt, fillTri, shiftInstancesY, splitEdge } from './terrain.js';
 import { BODIES, DOOR_MESHES, MOUNTS, bodyParts, gimLines, lightLocal, lightMatrix, logicId, openMatrix, parseGims, resolveVanilla, stripGims, tubeSoup } from './gimmick.js';
-import { BED_SLAB, NEWTRACK, RAIL, ROOF, SG, SIGN_MESH, SIGN_PHYS, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, concourseMesh, countRailHits, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, findCrossings, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, parseTrackGraph, partObstacles, platEdgePath, platformMesh, raiseMap, roofMesh, shiftTracks, stairsMesh, stationHouseMesh, stationSignMesh, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh } from './rail.js';
+import { BED_SLAB, NEWTRACK, RAIL, ROOF, SG, SIGN_MESH, SIGN_PHYS, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, concourseMesh, countRailHits, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, findCrossings, flatBranches, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, parseTrackGraph, partObstacles, platEdgePath, platformMesh, raiseMap, roofMesh, shiftTracks, stairsMesh, stationHouseMesh, stationSignMesh, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh } from './rail.js';
 import { PRIM_RE, TOWN, buildTown, deflicker, flatIslandSoup, parsePrim, primName, primSoup } from './town.js';
 import { Llm, llm_K2 } from './llm.js';
 import { Places, REAL_PRESETS, placesPlaces, places_Q2, places_t_ } from './places.js';
@@ -14611,6 +14611,20 @@ ${s}
       T.hist[T.hist.length - 1].kind = "track";
       chainCache = null;
       xingMsg = tr.made.length ? ` \uFF0F \u7DDA\u8DEF ${tr.length.toFixed(0)} m\uFF08RailPoint ${tr.nodes} \u500B${tr.branches ? `\u30FB\u5206\u5C90 ${tr.branches} \u304B\u6240` : ""}${trackPrep.extended ? `\u30FB\u65E2\u5B58\u306E\u7DDA\u8DEF\u304B\u3089\u5EF6\u9577 ${trackPrep.extended} \u304B\u6240` : ""}${trackPrep.parallel ? `\u30FB\u5E73\u884C\u7DDA\u306B\u5438\u7740\u3057\u305F\u70B9 ${trackPrep.parallel} \u500B` : ""}\uFF09` : " ／ 線路を作れませんでした";
+      // 分岐の 2 本がほとんど重なったまま続くと、見た目が崩れて列車も迷う → 知らせる
+      state.flatBranches = [];
+      for (let RT of tr.made.length ? railTiles() : []) {
+        for (let q of flatBranches(parseTrackGraph(RT.get() || ""))) {
+          let x = q.x + RT.ox;
+          let z = q.z + RT.oz;
+          if (state.roadPoints.some(p => Math.hypot(p.x - x, p.z - z) < 45)) {
+            state.flatBranches.push({ id: q.id, x: +x.toFixed(1), z: +z.toFixed(1), overlap: q.overlap });
+          }
+        }
+      }
+      if (state.flatBranches.length) {
+        xingMsg += ` \uFF0F \u26A0 分岐の線路が ${Math.max(...state.flatBranches.map(q => q.overlap))} m も重なっています（分岐の少し先の点を、もとの線路から離して打つと直ります）`;
+      }
     }
     // 線路の道床は道路の記録に入れない（道路が吸着しないように）
     if (!railRoad) {
@@ -16408,7 +16422,8 @@ Object.assign(llmOps, {
     return {
       points: n,
       snap: mode,
-      status: st
+      status: st,
+      ...(state.flatBranches && state.flatBranches.length ? { warnings: state.flatBranches.map(q => `分岐 ${q.id}（${q.x}, ${q.z}）で線路が ${q.overlap} m 重なったまま続いています`) } : {})
     };
   },
   drawRoad: async o => {

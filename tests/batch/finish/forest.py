@@ -29,7 +29,9 @@ def leafy(c0):
     T=[trunk(.38,.035)];C=[np.tile((104,84,62),(6,1))];v=IV*rng.uniform(.82,1.14,(12,1))*[.42,.36,.42]+[0,.62,0];t=orient(np.array([v[list(f)] for f in IF]),np.array([0,.62,0]));t=t[t.mean(1)[:,1]>.36];m=t.mean(1)[:,1];k=np.clip(.72+.5*(m-.35)/.62,.7,1.12)
     T.append(t);C.append(np.array(c0)[None]*k[:,None]*rng.uniform(.96,1.04,(len(t),1)));return np.concatenate(T),np.concatenate(C)
 CF=[conifer() for _ in range(8)];LF=[leafy(c) for c in((96,130,66),(84,120,62),(108,136,70),(92,122,58),(120,138,66),(80,112,64))];SK=[leafy(c) for c in((236,186,200),(242,204,214),(230,176,194))]
-def frees(p,a,b,c): return (KR.query(p)[0]>a)&(KP.query(p)[0]>b)&(KO.query(p)[0]>c)
+PADW=np.load('/home/claude/yk/padw.npy')
+def frees(p,a,b,c):
+    i=np.clip(((p+1000)/5).astype(int),0,None);return ~PADW[np.minimum(i[:,1],PADW.shape[0]-1),np.minimum(i[:,0],PADW.shape[1]-1)]& (KR.query(p)[0]>a)&(KP.query(p)[0]>b)&(KO.query(p)[0]>c)
 INS={};tot=0;nt=0;os.makedirs(OUTD+'/meshes/sw_forest',exist_ok=True);CAP=330
 for X,Y in shore.tiles:
     R_=shore.ref(X,Y)

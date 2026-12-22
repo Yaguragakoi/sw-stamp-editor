@@ -1,0 +1,2 @@
+cd /home/claude/road; [ -z "$NA" ] && bash all.sh; rm -rf ../out_rt; mkdir -p ../out_rt; cp -r ../out4/data ../out_rt/; cp -rl ../out4/meshes ../out_rt/ ; cd ../coast2; python3 apply.py ../out_road ../out_rt swk insert_road.json >/dev/null; python3 apply.py ../out_brg ../out_rt swb insert_brg.json > /dev/null; python3 apply.py ../out_stn ../out_rt sws insert_stn.json >/dev/null
+cd ../road; python3 drive.py /home/claude/out_rt 2>/dev/null | cut -c1-190 | grep -v "\[0.35\] 色 \[176"

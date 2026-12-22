@@ -9,6 +9,16 @@ import base as shb
 from scipy.spatial import cKDTree
 from scipy.interpolate import griddata
 _S=shb.rails(BASE+'/');_R=np.concatenate([_S[:,0]+(_S[:,1]-_S[:,0])*u for u in np.linspace(0,1,9)]);KR=cKDTree(_R[:,[0,2]])
+sys.path.append('/home/claude/road')
+_av=sys.argv;sys.argv=['x']
+from shot import E as _E,RO as _RO,RM as _RM,LO as _LO
+sys.argv=_av;_RD=[];_RW=[]
+for _p in [_E]+_RO+_RM+[_LO]: _q=np.arange(0,_p.L,2.);_a=_p.at(_q);_RD.append(np.c_[_a[:,0],_p.h(_q),_a[:,1]]);_RW.append(np.full(len(_q),float(_p.W)))
+_RD=np.concatenate(_RD);_RW=np.concatenate(_RW);KRDW=cKDTree(_RD[:,[0,2]])
+def onroad(x,z,lo,hi):
+    for i in KRDW.query_ball_point((x,z),12.):
+        if np.hypot(x-_RD[i,0],z-_RD[i,2])<_RW[i]+1.3 and _RD[i,1]-.1<hi and lo<_RD[i,1]+6.3: return True
+    return False
 def curved(V,P,L,k,ex,H,K,px,o):
     # 急な所：まわりの高さをなめらかに結んだ面でふさぐ。線路の上の空間には張らない
     h=H[ex];hole=L[ex]==k;big=nd.binary_dilation(hole,np.ones((3,3)),2);ring=big&~np.isnan(h);jj,ii=np.where(ring);X=(ex[1].start+ii+.5)*px-500;Z=(ex[0].start+jj+.5)*px-500;Yv=h[ring];C_=K[ex][ring]
@@ -22,6 +32,7 @@ def curved(V,P,L,k,ex,H,K,px,o):
             if not(0<=j<big.shape[0] and 0<=i<big.shape[1]) or not big[max(0,j-1):j+2,max(0,i-1):i+2].any(): continue
             y=Y[a:a+2,b:b+2].mean();d_,q=KR.query((cx+o[0],cz+o[1]))
             if d_<2.7 and _R[q,1]-.45<Y[a:a+2,b:b+2].max() and Y[a:a+2,b:b+2].min()<_R[q,1]+5.8: continue
+            if onroad(cx+o[0],cz+o[1],Y[a:a+2,b:b+2].min(),Y[a:a+2,b:b+2].max()): continue
             p=[(gx[b],Y[a,b],gz[a]),(gx[b+1],Y[a,b+1],gz[a]),(gx[b+1],Y[a+1,b+1],gz[a+1]),(gx[b],Y[a+1,b],gz[a+1])]
             for S in(V,P): S.quad(*p,col,(0,1,0))
             n+=1
@@ -57,7 +68,8 @@ for nm in names:
         M=np.c_[xx-xx.mean(),zz-zz.mean(),np.ones(len(xx))];w,*_=np.linalg.lstsq(M,yy,rcond=None);off=min(0,np.percentile(yy-M@w,10))-.04
         if np.std(yy-M@w)>.5: rep.append(('曲面',curved(V,P,L,k,ex,H,K,px,shb.center(X,Y)),(round(float(xx.mean())),round(float(zz.mean())))));continue
         f=lambda x,z:(x,float(w@[x-xx.mean(),z-zz.mean(),1]+off),z);x0,x1,z0,z1=xx.min()-.2,xx.max()+.2,zz.min()-.2,zz.max()+.2
-        u,cn=np.unique(K[ex][ring],axis=0,return_counts=True);col=tuple(int(q) for q in u[cn.argmax()])
+        u,cn=np.unique(K[ex][ring],axis=0,return_counts=True);col=tuple(int(q) for q in u[cn.argmax()]);_o=shb.center(X,Y)
+        if onroad(float(xx.mean())+_o[0],float(zz.mean())+_o[1],float(yy.min()),float(yy.max())): continue
         for S in (V,P): S.quad(f(x0,z0),f(x1,z0),f(x1,z1),f(x0,z1),col,(0,1,0))
         rep.append((round(float(A),2),(round(float(xx.mean())),round(float(zz.mean())))))
     print(nm,len(rep),rep[:6])
