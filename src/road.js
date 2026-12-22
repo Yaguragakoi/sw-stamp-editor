@@ -69,12 +69,52 @@ function analyzeTerrain(soup) {
       ground = c;
     }
   }
+  mergeGroundPatches(soup, comp, ny, ground);
   return {
     vid,
     comp,
     ny,
     ground
   };
+}
+
+// 坑門のまわりなどに張り直した地面が、まわりと頂点を共有せずに別の塊になっていることがある。
+// 岩とまちがえて丸ごと撤去すると穴が開くので、真下に地面の無い（＝自分が地面になっている）塊は地面に入れる
+function mergeGroundPatches(soup, comp, ny, ground) {
+  let p = soup.pos;
+  let c = soup.col;
+  let T = comp.length;
+  let made = new Set([...ROAD_SURF, ...RAIL_COLS, ...TUNNEL_COLS(), COL_BALLAST, COL_SHADOW, COL_SHADOW_DECK, COL_DECK, COL_PIER, COL_RAIL, COL_POST].map(q => q[0] << 16 | q[1] << 8 | q[2]));
+  let cand = [];
+  for (let t = 0; t < T; t++) {
+    let o = t * 9;
+    if (comp[t] !== ground && ny[t] > 0.05 && !made.has(c[o] << 16 | c[o + 1] << 8 | c[o + 2])) {
+      cand.push(t);
+    }
+  }
+  if (!cand.length) {
+    return;
+  }
+  let idx = new TerrainIndex(soup, 16, t => comp[t] === ground && ny[t] > 0.05);
+  let all = new Map();
+  let bare = new Map();
+  for (let t of cand) {
+    let o = t * 9;
+    let a = Math.abs((p[o + 3] - p[o]) * (p[o + 8] - p[o + 2]) - (p[o + 6] - p[o]) * (p[o + 5] - p[o + 2])) / 2;
+    let k = comp[t];
+    all.set(k, (all.get(k) || 0) + a);
+    if (!idx.hit((p[o] + p[o + 3] + p[o + 6]) / 3, (p[o + 2] + p[o + 5] + p[o + 8]) / 3)) {
+      bare.set(k, (bare.get(k) || 0) + a);
+    }
+  }
+  let join = new Set([...bare].filter(([k, a]) => a > 1 && a > all.get(k) * 0.5).map(([k]) => k));
+  if (join.size) {
+    for (let t = 0; t < T; t++) {
+      if (join.has(comp[t])) {
+        comp[t] = ground;
+      }
+    }
+  }
 }
 
 // 地面だけ（いちばん大きい塊の上向きの面）の索引

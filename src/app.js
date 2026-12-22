@@ -8938,6 +8938,27 @@ function prepareTrackPoints(points, prm) {
         extended++;
         continue;
       }
+      // exact：分岐のすぐ先の点も書いたとおりに通す（左右に開く分岐など、細かく点を並べた線）。手前の重なりだけ足す
+      if (state.branchExact) {
+        let q = points[i === 0 ? 1 : n - 2];
+        let dirSign = Math.sign((q.x - h.x) * h.dx + (q.z - h.z) * h.dz) || 1;
+        let back = walkChain(h.c.P, h.i + h.u, 4, -dirSign);
+        let lead = {
+          x: back.x,
+          z: back.z,
+          y: back.y - NT.rpAboveBed,
+          surfY: back.y - NT.rpAboveBed,
+          type: "ground",
+          lead: true
+        };
+        if (i === 0) {
+          out.push(lead, bp);
+        } else {
+          out.push(bp, lead);
+        }
+        snapped++;
+        continue;
+      }
       // 分岐の向き：既存の線路に沿って 15 m 進み、相手の点の側へ 0.8 m 寄せた点を入れる（分岐器のように接線から離れていく）
       let q = points[i === 0 ? 1 : n - 2];
       let dirSign = Math.sign((q.x - h.x) * h.dx + (q.z - h.z) * h.dz) || 1;
@@ -10567,20 +10588,40 @@ function shiftLine(L, d) {
 // ---- 高架駅舎 ----
 const concFrame = (pl, pt) => frameAt(pl.L, pl.W / 2, platBack(pl), pt.s);
 // タイルにある高架駅舎（ホーム pl の部品）を探す
-function findConcourse(tile) {
+// near（ホーム）を渡すと、そのホームの近く（60 m 以内）のものだけ＝同じタイルに駅がいくつあってもよい
+function findConcourse(tile, near = null) {
+  let best = null;
   for (let pl of state.platforms) {
     if (pl.tile === tile) {
       for (let pt of pl.parts || []) {
         if (pt.kind === "concourse") {
-          return {
-            pl,
-            pt
-          };
+          let d = near ? platDist(near, concFrame(pl, pt).c) : 0;
+          if (d < 60 && (!best || d < best.d)) {
+            best = {
+              pl,
+              pt,
+              d
+            };
+          }
         }
       }
     }
   }
-  return null;
+  return best;
+}
+
+// 点 c（[x, y, z]）からホームまでの水平距離
+function platDist(pl, c) {
+  let best = Infinity;
+  for (let i = 1; i < pl.L.length; i++) {
+    let a = pl.L[i - 1];
+    let b = pl.L[i];
+    let vx = b[0] - a[0];
+    let vz = b[2] - a[2];
+    let u = Math.max(0, Math.min(1, ((c[0] - a[0]) * vx + (c[2] - a[2]) * vz) / (vx * vx + vz * vz || 1)));
+    best = Math.min(best, Math.hypot(c[0] - a[0] - vx * u, c[2] - a[2] - vz * u));
+  }
+  return best;
 }
 
 // 駅舎の x=0 の面に上がってくる階段（どのホームのものでも）の、駅舎の z
@@ -10588,7 +10629,7 @@ function concOpenings(cpl, cpt) {
   let F = concFrame(cpl, cpt);
   let out = [];
   for (let q of state.platforms) {
-    if (q.tile === cpl.tile) {
+    if (q.tile === cpl.tile && platDist(q, F.c) < 60) {
       for (let st of q.parts || []) {
         if (st.kind === "stairs") {
           let Fs = frameAt(q.L, q.W / 2, platBack(q), st.s);
@@ -10684,7 +10725,7 @@ function openPlatMenu(at, x, y) {
   {
     // 高架駅舎のボタン：駅舎がまだ無ければ「かける」だけ、あれば大きさ・地上への階段のボタンを出す
     let pl0 = state.platforms[at.pi];
-    let cc = pl0 ? findConcourse(pl0.tile) : null;
+    let cc = pl0 ? findConcourse(pl0.tile, pl0) : null;
     m.querySelectorAll("[data-group=\"conc\"]").forEach(d => {
       d.style.display = !isEnd && cc ? "flex" : "none";
     });
@@ -11129,7 +11170,7 @@ function addPlatPart0(pi, kind, s, seam = false) {
     });
     msg = "駅ビルを置きました（長さ 24 m・奥行き 16 m・5 階建て。ホームの高さに連絡口、外側の 1 階は店の並び）";
   } else if (kind === "stairs") {
-    let cc = findConcourse(pl.tile);
+    let cc = findConcourse(pl.tile, pl);
     let zc = seam ? 0 : -pl.W / 2;
     let tot = platEdgePath(pl.L, back * pl.W / 2, 0, 1000000000).total;
     let part;
@@ -11185,8 +11226,8 @@ function addPlatPart0(pi, kind, s, seam = false) {
       writePlatform(cc.pl);
     }
   } else if (kind === "concourse") {
-    if (findConcourse(pl.tile)) {
-      setStatus("このタイルには、もう高架駅舎があります（広げるときは下のボタンで）");
+    if (findConcourse(pl.tile, pl)) {
+      setStatus("この駅には、もう高架駅舎があります（広げるときは下のボタンで）");
       return;
     }
     let st = (pl.parts || []).filter(q => q.kind === "stairs").sort((p, q) => Math.abs(p.s - s) - Math.abs(q.s - s))[0];
@@ -11219,7 +11260,7 @@ function addPlatPart0(pi, kind, s, seam = false) {
       pt
     };
     for (let q of state.platforms) {
-      if (q !== pl && q.tile === pl.tile) {
+      if (q !== pl && q.tile === pl.tile && platDist(q, concFrame(pl, pt).c) < 60) {
         (q.parts || []).forEach((x, i) => {
           if (x.kind !== "stairs") {
             return;
@@ -11248,7 +11289,7 @@ function addPlatPart0(pi, kind, s, seam = false) {
     }
     msg = `\u9AD8\u67B6\u99C5\u820E\u3092\u304B\u3051\u307E\u3057\u305F\uFF08\u7DDA\u8DEF\u306E\u5411\u304D 12 m \xD7 \u6A2A ${(pt.z1 - pt.z0).toFixed(1)} m\u30FB\u5E8A\u306F\u30DB\u30FC\u30E0\u304B\u3089 ${st.hb} m\uFF09${nAl ? `\u3002\u307B\u304B\u306E\u30DB\u30FC\u30E0\u306E\u968E\u6BB5 ${nAl} \u3064\u3082\u3001\u3053\u306E\u99C5\u820E\u3078\u4E0A\u304C\u308B\u4F4D\u7F6E\u306B\u5408\u308F\u305B\u307E\u3057\u305F` : ""}\u3002\u4E0B\u306E\u30DC\u30BF\u30F3\u3067\u5E83\u3052\u305F\u308A\u3001\u5730\u4E0A\u3078\u306E\u968E\u6BB5\u3092\u8DB3\u3057\u305F\u308A\u3067\u304D\u307E\u3059\u3002\u307B\u304B\u306E\u30DB\u30FC\u30E0\u306B\u3082\u300C\u968E\u6BB5\u300D\u3092\u7F6E\u304F\u3068\u3001\u99C5\u820E\u306B\u3064\u306A\u304C\u308A\u307E\u3059`;
   } else if (kind.startsWith("conc") || kind.startsWith("exit")) {
-    let cc = findConcourse(pl.tile);
+    let cc = findConcourse(pl.tile, pl);
     if (!cc) {
       setStatus("このタイルに高架駅舎がありません（先に「階段」→「階段の上に高架駅舎をかける」）");
       return;
@@ -14590,6 +14631,68 @@ $("flatMake").onclick = () => makeFlatIsland().catch(e => {
   console.error(e);
   setStatus("フラットアイランドにできませんでした: " + e.message);
 });
+// 並んだ線路のあいだ（中心の間隔 6.4 m まで）に細く残った草色の三角形を、道床の色にする
+function fillBetweenTracks(soup) {
+  let cell = 8;
+  let grid = new Map();
+  for (let g of railSegs()) {
+    for (let i = Math.floor((Math.min(g[0], g[3]) - 4) / cell); i <= Math.floor((Math.max(g[0], g[3]) + 4) / cell); i++) {
+      for (let j = Math.floor((Math.min(g[2], g[5]) - 4) / cell); j <= Math.floor((Math.max(g[2], g[5]) + 4) / cell); j++) {
+        let k = i + "," + j;
+        if (!grid.has(k)) {
+          grid.set(k, []);
+        }
+        grid.get(k).push(g);
+      }
+    }
+  }
+  // いちばん近い線路への向きと、反対側でいちばん近い線路
+  let near = (x, z) => {
+    let hits = [];
+    for (let g of grid.get(Math.floor(x / cell) + "," + Math.floor(z / cell)) || []) {
+      let vx = g[3] - g[0];
+      let vz = g[5] - g[2];
+      let u = Math.max(0, Math.min(1, ((x - g[0]) * vx + (z - g[2]) * vz) / (vx * vx + vz * vz || 1)));
+      let dx = g[0] + vx * u - x;
+      let dz = g[2] + vz * u - z;
+      hits.push([Math.hypot(dx, dz), dx, dz, g[1] + (g[4] - g[1]) * u]);
+    }
+    return hits.sort((a, b) => a[0] - b[0]);
+  };
+  let B = [104, 102, 98];
+  let p = soup.pos;
+  let c = soup.col;
+  let out = [];
+  for (let t = 0; t < p.length / 9; t++) {
+    let o = t * 9;
+    let x = (p[o] + p[o + 3] + p[o + 6]) / 3;
+    let z = (p[o + 2] + p[o + 5] + p[o + 8]) / 3;
+    // 草・土・砂の色だけ（灰色＝道床や構造物はそのまま）
+    if (Math.max(c[o], c[o + 1], c[o + 2]) - Math.min(c[o], c[o + 1], c[o + 2]) < 14 || !grid.has(Math.floor(x / cell) + "," + Math.floor(z / cell))) {
+      continue;
+    }
+    let h = near(x, z);
+    if (!h.length || h[0][0] > 3.4) {
+      continue;
+    }
+    let q = h.find(k => k[0] <= 4.4 && k[0] + h[0][0] <= 6.4 && k[1] * h[0][1] + k[2] * h[0][2] < -0.5 * k[0] * h[0][0]);
+    if (!q || Math.abs((p[o + 1] + p[o + 4] + p[o + 7]) / 3 - h[0][3] + 0.5) > 0.7) {
+      continue;
+    }
+    let ok = [0, 3, 6].every(v => {
+      let w = near(p[o + v], p[o + v + 2]);
+      return w.length && w[0][0] < 3.4;
+    });
+    if (ok) {
+      for (let v = 0; v < 9; v++) {
+        c[o + v] = B[v % 3];
+      }
+      out.push(t);
+    }
+  }
+  return out;
+}
+
 // 色のにじみを直す（ボタン）：道床・道路の色と草の色がまじった三角形を、開いているタイル全体で 1 色にそろえる
 async function fixBleed() {
   let T = state.terrain;
@@ -14615,7 +14718,7 @@ async function fixBleed() {
     tun: JSON.stringify(state.tunnels || []),
     points: JSON.parse(JSON.stringify(state.roadPoints))
   });
-  let ch = unifyBleed(T.soup);
+  let ch = [...new Set([...unifyBleed(T.soup), ...fillBetweenTracks(T.soup)])];
   if (!ch.length) {
     T.hist.pop();
     setStatus("色のにじみ（道床・道路と草の色がまじった三角形）は見つかりませんでした");
@@ -16076,6 +16179,7 @@ Object.assign(llmOps, {
     state.tunnelRanges = Array.isArray(o.tunnels) ? o.tunnels : null;
     state.autoBridge = o.autoBridge != null ? +o.autoBridge || 0 : null;
     state.noTerrain = o.terrain === false;
+    state.branchExact = !!o.exact;
     let r = pts.some(l => l[2] !== undefined && l[2] !== null);
     let value = $("railHeightMode").value;
     if (r || o.heightMode) {
@@ -16091,6 +16195,7 @@ Object.assign(llmOps, {
       state.tunnelRanges = null;
       state.autoBridge = null;
       state.noTerrain = false;
+      state.branchExact = false;
       $("railHeightMode").value = value;
     }
     let st = $("status").textContent;

@@ -35,3 +35,11 @@
 ## 未対応
 - 高架駅（elevated ホーム・下り階段・高架下駅舎）の試作コードは作業環境と一緒に失われた。作り直しが必要。
 - 地上の線路が高さ 36 m 以上の谷を通るときの端の土の壁（autoBridge を使えば高架になる）。
+
+## 1.1（2026-12-22）
+- analyzeTerrain → mergeGroundPatches：坑門のまわりに張り直した地面が別の塊になっていると「岩」とみなして丸ごと撤去し、長い線を引いたときに近くの既存の坑門まわりに大穴が開いていた。真下に地面の無い塊は地面に入れる。
+- 高架駅舎は「タイルに 1 つ」→「駅ごと」（findConcourse(tile, pl)：ホームから 60 m 以内）。
+- drawTrack の exact:true：分岐のすぐ先の点も書いたとおりに通す（左右に開く分岐）。
+- fixBleed：並んだ線路のあいだに残った草色の細い三角形も道床の色にする（fillBetweenTracks）。
+- 点の高さ y は道床の高さ。RailPoint は道床 +0.5 m。既存の線路に寄せる区間は RailPoint − 0.5 を渡す。
+- `tests/batch/run.py <html> <mod> <rom> <overlay> <ops.json> <png の頭>`：画面なしで MOD を開き、ops を順に実行して overlay に保存する。`tests/batch/izu/` は横須賀線・伊東線・伊豆急の線形（design.py）、部品（gen.py / build.py）、検査（check.py＝穴・つながり・勾配・半径、clear.py＝建築限界）。
