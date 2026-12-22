@@ -3125,7 +3125,9 @@ const POLE = {
   base: 2,
   col: [146, 150, 152],
   dark: [96, 100, 104],
-  ins: [92, 58, 42]
+  ins: [92, 58, 42],
+  trolley: [96, 70, 54],
+  cable: [66, 68, 70]
 };
 function rail_ys(n, t, e, i, s, r = i) {
   let o = rail_D0(e, t);
@@ -3224,6 +3226,102 @@ function rail_SD(n, t, e, i, s, r) {
   rail_ys(n, [a[0], a[1] + 0.05, a[2]], [a[0] + e * 0.3, a[1], a[2] + i * 0.3], 0.075, POLE.ins);
 }
 
+// 細い線（三角断面・ふたなし）。架線・ちょう架線・ハンガー
+function wireSeg(S, a, b, r, col) {
+  let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  let l = Math.hypot(...d);
+  if (l < 0.01) {
+    return;
+  }
+  d = d.map(x => x / l);
+  let e = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  let u = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];
+  let k = Math.hypot(...u);
+  u = u.map(x => x / k);
+  let v = [u[1] * d[2] - u[2] * d[1], u[2] * d[0] - u[0] * d[2], u[0] * d[1] - u[1] * d[0]];
+  let R = [0, 1, 2].map(i => {
+    let q = Math.PI * 2 * i / 3 + Math.PI / 2;
+    return [0, 1, 2].map(j => (u[j] * Math.cos(q) + v[j] * Math.sin(q)) * r);
+  });
+  let at = (p, o) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+  for (let i = 0; i < 3; i++) {
+    let A = R[i];
+    let B = R[(i + 1) % 3];
+    let n = [A[0] + B[0], A[1] + B[1], A[2] + B[2]];
+    let m = Math.hypot(...n) || 1;
+    quad(S, [at(a, A), at(a, B), at(b, B), at(b, A)], n.map(x => x / m), col);
+  }
+}
+
+// 架線（トロリ線）・ちょう架線・ハンガー。線路の真上を通し、支えの所で吊り、あいだはゆるくたるませる。
+// トンネルや駅舎の下（ceil＝レールから天井までの高さ）では低くして、天井から吊る
+function wireLine(S, g, at, sup, ceilAt) {
+  let W = POLE.wire;
+  let st = 4;
+  let n = Math.max(2, Math.ceil(g.len / st));
+  let Q = [];
+  for (let i = 0; i <= n; i++) {
+    let s = g.len * i / n;
+    let q = at(g, s);
+    let c = Infinity;
+    for (let o of [0, -0.5, 0.5]) {
+      c = Math.min(c, ceilAt(q.x - q.tz * o, q.z + q.tx * o, q.y));
+    }
+    Q.push({ ...q, s, c });
+  }
+  // 天井の低い所の手前から、ゆるい勾配（1/30）で下げる
+  let h = Q.map((q, i) => Math.min(W, Q[Math.max(0, i - 1)].c - 0.4, q.c - 0.4, Q[Math.min(n, i + 1)].c - 0.4));
+  h = h.map(x => Math.max(4.4, x));
+  let dl = g.len / n / 30;
+  for (let i = 1; i <= n; i++) {
+    h[i] = Math.min(h[i], h[i - 1] + dl);
+  }
+  for (let i = n - 1; i >= 0; i--) {
+    h[i] = Math.min(h[i], h[i + 1] + dl);
+  }
+  // 支えのあいだのたるみ。線の端（分岐・タイルの境目）は、となりとそろうよう決まった高さにする
+  let K = [...sup].sort((a, b) => a - b);
+  let top = 1.05;
+  let low = 0.4;
+  let end = 0.55;
+  let M = Q.map((q, i) => {
+    let a = -1;
+    while (a + 1 < K.length && K[a + 1] <= q.s) {
+      a++;
+    }
+    let s0 = a < 0 ? 0 : K[a];
+    let s1 = a + 1 < K.length ? K[a + 1] : g.len;
+    let y0 = a < 0 ? end : top;
+    let y1 = a + 1 < K.length ? top : end;
+    let u = s1 > s0 ? (q.s - s0) / (s1 - s0) : 0;
+    let sag = Math.max(0, Math.min((y0 + y1) / 2 - low, (s1 - s0) * 0.015));
+    let m = y0 + (y1 - y0) * u - sag * 4 * u * (1 - u);
+    if (i === 0 || i === n) {
+      return end;
+    }
+    return Math.max(0.12, Math.min(m, q.c - h[i] - 0.15));
+  });
+  let p = (i, y) => [Q[i].x, Q[i].y + h[i] + y, Q[i].z];
+  let hang = [];
+  for (let i = 0; i < n; i++) {
+    wireSeg(S, p(i, 0), p(i + 1, 0), 0.028, POLE.trolley);
+    wireSeg(S, p(i, M[i]), p(i + 1, M[i + 1]), 0.022, POLE.cable);
+    if (i && i % 2 === 0 && M[i] > 0.2) {
+      wireSeg(S, p(i, 0), p(i, M[i]), 0.01, POLE.cable);
+    }
+    // 天井からの吊り金具（トンネル・駅舎の下）
+    if (Q[i].c < 8.4 && i && (!hang.length || Q[i].s - hang[hang.length - 1] >= 12)) {
+      hang.push(Q[i].s);
+      let b = p(i, 0.02);
+      let c = [Q[i].x, Q[i].y + Q[i].c + 0.05, Q[i].z];
+      rail_ys(S, c, [b[0], Math.max(b[1], c[1] - 0.3), b[2]], 0.09, POLE.ins);
+      if (c[1] - 0.3 > b[1] + 0.05) {
+        rail_ys(S, [c[0], c[1] - 0.3, c[2]], b, 0.035, POLE.col);
+      }
+    }
+  }
+}
+
 function catenarySoup(n, t = {}) {
   let e = {
     pos: [],
@@ -3236,6 +3334,9 @@ function catenarySoup(n, t = {}) {
     nor: []
   };
   let half = t.half ?? 500;
+  // レール面 y から見た天井の高さ（無ければ Infinity）／ホームに当たるか
+  let ceilAt = t.ceilAt || (() => Infinity);
+  let onPlat = t.onPlat || (() => false);
   let heightAt = t.heightAt || (() => null);
   let junctions = t.junctions || [];
   let a = n.map(g => {
@@ -3315,6 +3416,21 @@ function catenarySoup(n, t = {}) {
       return Math.min(y, x - 0.2);
     }
   };
+  // 柱を立てられるか：隣の線路・ホーム・頭上の物をよける
+  let clear = (x, z, y, own) => d(x, z) && !onPlat(x, z) && ceilAt(x, z, y - 1) > POLE.beam + 2.4 && a.every((L, k) => {
+    let N = c(L, x, z);
+    return !N || N.d > (own.has(k) ? 2.6 : 2.2);
+  });
+  // o から向き (wx, wz) の外側へ、立てられる所まで少しずつ離す
+  let place = (o, wx, wz, y, own) => {
+    for (let r = POLE.off; r <= 8.6; r += 0.3) {
+      if (clear(o.x + wx * r, o.z + wz * r, y, own)) {
+        return [o.x + wx * r, 0, o.z + wz * r];
+      }
+    }
+    return null;
+  };
+  let sup = a.map(() => []);
   a.forEach((g, ci) => {
     let x = Math.min(8, g.len / 2);
     while (x <= g.len - 2) {
@@ -3324,7 +3440,8 @@ function catenarySoup(n, t = {}) {
       let v = () => {
         x += M;
       };
-      if (junctions.some(L => Math.hypot(L[0] - y.x, L[1] - y.z) < POLE.junction)) {
+      // 頭上に物がある所（トンネル・高架駅舎の下）は柱を立てない
+      if (junctions.some(L => Math.hypot(L[0] - y.x, L[1] - y.z) < POLE.junction) || ceilAt(y.x, y.z, y.y) < POLE.beam + 1.4) {
         x += 4;
         continue;
       }
@@ -3375,14 +3492,15 @@ function catenarySoup(n, t = {}) {
       let P = Math.max(...C.map(L => L.y));
       let I = C[0];
       let z = C[C.length - 1];
+      let own = new Set(C.map(L => L.ci));
       if (C.length === 1) {
-        let L = 1;
-        let k = y.x + w * POLE.off * L;
-        let N = y.z + tx * POLE.off * L;
-        if (!d(k, N)) {
-          v();
+        let q = place(y, w, tx, P, own) || place(y, -w, -tx, P, own);
+        if (!q) {
+          x += 4;
           continue;
         }
+        let k = q[0];
+        let N = q[2];
         let Z = p(k, N, P);
         rail_z2(e, k, N, Z - 0.3, P + POLE.wire + 2.1, 0.17, POLE.col);
         rail_z2(e, k, N, P + POLE.wire + 2.1, P + POLE.wire + 2.25, 0.2, POLE.dark);
@@ -3390,10 +3508,10 @@ function catenarySoup(n, t = {}) {
         rail_wD(e, k, N, y.x, y.z, P);
         count.single++;
       } else {
-        let L = [I.x - w * POLE.off, 0, I.z - tx * POLE.off];
-        let k = [z.x + w * POLE.off, 0, z.z + tx * POLE.off];
-        if (!d(L[0], L[2]) || !d(k[0], k[2])) {
-          v();
+        let L = place(I, -w, -tx, P, own);
+        let k = place(z, w, tx, P, own);
+        if (!L || !k) {
+          x += 4;
           continue;
         }
         L[1] = p(L[0], L[2], P);
@@ -3413,11 +3531,29 @@ function catenarySoup(n, t = {}) {
       f.push({
         x: y.x,
         z: y.z,
-        chains: new Set(C.map(L => L.ci))
+        chains: own
       });
+      for (let O of C) {
+        let L = a[O.ci];
+        let best = null;
+        for (let k = 1; k < L.P.length; k++) {
+          let A0 = L.P[k - 1];
+          let B0 = L.P[k];
+          let l2 = (B0[0] - A0[0]) ** 2 + (B0[2] - A0[2]) ** 2 || 1;
+          let u = Math.max(0, Math.min(1, ((O.x - A0[0]) * (B0[0] - A0[0]) + (O.z - A0[2]) * (B0[2] - A0[2])) / l2));
+          let r = Math.hypot(A0[0] + (B0[0] - A0[0]) * u - O.x, A0[2] + (B0[2] - A0[2]) * u - O.z);
+          if (!best || r < best[0]) {
+            best = [r, L.s[k - 1] + (L.s[k] - L.s[k - 1]) * u];
+          }
+        }
+        sup[O.ci].push(best[1]);
+      }
       v();
     }
   });
+  if (t.wires !== false) {
+    a.forEach((g, ci) => wireLine(e, g, l, sup[ci], ceilAt));
+  }
   return {
     soup: toTyped(e),
     phys: toTyped(i),
@@ -3425,4 +3561,4 @@ function catenarySoup(n, t = {}) {
     sections: f.length
   };
 }
-export { BED_SLAB, BRIDGE_COL, COL, CONC_COL, EKIBIRU_COL, FENCE, HOUSE_COL, NEWTRACK, PLAT_COL, POLE, RAIL, ROOF, SG, SG_COL, SIGN_MESH, SIGN_PHYS, STN_COL, XING, XING_COL, bedSlab, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, cleanLine, concourseMesh, countRailHits, decodeJoined, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, fillGap, findCrossings, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, paintCrossingBeds, paintTrackBeds, parseTrackGraph, partObstacles, platEdgePath, platformMesh, railAlong, railCollision, railLine, raiseMap, refineNear, roofMesh, sgaugeRail, shiftTracks, splitSharp, stairsMesh, stationHouseMesh, stationSignMesh, straightRail, stripCrossing, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh };
+export { quad, BED_SLAB, BRIDGE_COL, COL, CONC_COL, EKIBIRU_COL, FENCE, HOUSE_COL, NEWTRACK, PLAT_COL, POLE, RAIL, ROOF, SG, SG_COL, SIGN_MESH, SIGN_PHYS, STN_COL, XING, XING_COL, bedSlab, beginLights, benchMesh, bridgeMesh, buildCrossing, buildTileRails, catenarySoup, cleanLine, concourseMesh, countRailHits, decodeJoined, ekibiruMesh, encodeJoined, endFenceMesh, endLights, entranceMesh, fenceMesh, fillGap, findCrossings, frameAt, gatePhysSoup, gateSoup, isEdgeEnd, isNewTrack, lampMesh, newTrackMesh, nextCrossingNo, paintCrossingBeds, paintTrackBeds, parseTrackGraph, partObstacles, platEdgePath, platformMesh, railAlong, railCollision, railLine, raiseMap, refineNear, roofMesh, sgaugeRail, shiftTracks, splitSharp, stairsMesh, stationHouseMesh, stationSignMesh, straightRail, stripCrossing, stripRailMeshes, taperMesh, toTyped, trackChains, waitingMesh };

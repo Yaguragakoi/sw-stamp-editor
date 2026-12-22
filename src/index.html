@@ -172,7 +172,7 @@
   <div style="margin-top:10px;display:flex;justify-content:space-between;gap:8px"><button id="bkDeleteAll" title="すべてのタイルのバックアップ（ROM の sw_editor_backups フォルダと、このブラウザに残した MOD のバックアップ）を削除します">🗑 バックアップを全部削除</button><button id="bkClose">閉じる</button></div>
 </dialog>
 <header id="bar">
-  <span class="title">SW マップエディタ <a id="verLink" href="https://yaguragakoi.github.io/sw-stamp-editor/v0/" target="_blank" rel="noopener" title="クリックで、整理する前の版（0.x）を別のタブで開きます。道路の記録や設定は共通です" style="font-size:11px;color:var(--dim);text-decoration:none">v1.1（前の版 ↗）</a></span>
+  <span class="title">SW マップエディタ <a id="verLink" href="https://yaguragakoi.github.io/sw-stamp-editor/v0/" target="_blank" rel="noopener" title="クリックで、整理する前の版（0.x）を別のタブで開きます。道路の記録や設定は共通です" style="font-size:11px;color:var(--dim);text-decoration:none">v1.2（前の版 ↗）</a></span>
   <span class="modes"><button id="modeStamp" class="mode on" title="モデルをスタンプのように置く">🧱 スタンプ</button><button id="modeRoad" class="mode" title="点を打って道路を引く">🛣 道路</button><button id="modeTerrain" class="mode" title="ブラシで地形の頂点を上げ下げする">⛰ 地形</button><button id="modeGim" class="mode" title="ドア・シャッター・照明・スイッチを、動き（ロジック）ごと置く">🚪 仕掛け</button><button id="modeRail" class="mode" title="線路（RailPoint）に沿って線路のメッシュを敷く">🚆 鉄道</button></span>
   <button id="btnOpen">📂 フォルダを開く</button>
   <input type="file" id="dirInput" webkitdirectory multiple hidden>
@@ -336,7 +336,8 @@
           <label style="margin:2px 0" title="平行線・分岐・延長・自動追従の吸着をすべて切り、クリックした位置にそのまま点を打ちます。Alt を押しながらクリックしても、その点だけ吸着しません"><input type="checkbox" id="railFree"> ✋ 吸着しない（自由に点を打つ・Alt＋クリックでも）</label>
           <label style="margin:2px 0" title="既存の線路のまわりに、線路の間隔ごとの平行な線（グリッド）を出し、点をそこへ吸着させます。吸着した点どうしの間は、隣の線路のカーブに沿って引きます"><input type="checkbox" id="rGatch" checked> 平行グリッドに吸着（複線・並行線路を引きやすくする）</label>
           <label style="margin:2px 0" title="平行線に吸着させた点のあとは、次の点を遠く（隣の線路から 80 m 以内）に打っても、隣の線路のつながりに沿った平行線の上に置き、間を自動で埋めます"><input type="checkbox" id="rAutoFollow" checked> 隣の線路に沿って自動で走らせる（始点を平行線に吸着させたら、終点は遠くてもよい）</label>
-          <label style="margin:2px 0" title="引いた線路に日本式の架線柱（柱だけ）を立てます。単線は片持ちのブラケット、複線は門型、3 線以上は太いトラスの門型に自動で切り替わります（隣の線路との間隔で判断）。線路を引く・取り消すたびに作り直します"><input type="checkbox" id="railPoles"> ⚡ 架線柱を立てる（日本式）</label>
+          <label style="margin:2px 0" title="引いた線路に日本式の架線柱と架線を立てます（当たり判定なし。トンネルや高架駅舎の下は天井から吊ります）。単線は片持ちのブラケット、複線は門型、3 線以上は太いトラスの門型に自動で切り替わります（隣の線路との間隔で判断）。線路を引く・取り消すたびに作り直します"><input type="checkbox" id="railPoles"> ⚡ 架線を張る（柱・架線）</label>
+          <label style="margin:2px 0 2px 16px" title="オフ（ふつう）なら、柱にも架線にも当たり判定が付きません"><input type="checkbox" id="railPolesHit"> 柱に当たり判定を付ける</label>
           <label style="margin:2px 0">線路の間隔 <input type="number" id="rGatchGap" value="5.0" step="0.1" min="3" style="width:60px"> m</label>
           <div class="muted" style="font-size:11.5px">既存の線路に近づけると、間隔ごとの平行線（水色）が出て、点が吸着します（高さも隣の線路にそろえます）。線路の上に始点・終点を打つと分岐になります（黄色の輪）。</div>
           <div class="row ptype" style="padding:0">
@@ -391,7 +392,7 @@
         <label title="隣のタイルへ続く線路の端は上げずに、この距離をかけて高さをなじませます（段差で列車が跳ねないように）。隣のタイルも「＋」で表示して一緒に置き換えると、つながる端はなじませずに両方とも上げます">タイルの端でなじませる距離 <input type="number" id="railRamp" value="50" step="5" min="0"> m</label>
         <label>曲線 <select id="railSmooth"><option value="0">RailPoint を直線で結ぶ</option><option value="2" selected>なめらかにする（2 m ごと）</option><option value="1">なめらかにする（1 m ごと）</option></select></label>
         <label title="地形に描かれた道床（ベージュ）とレール（こげ茶）を、引いた線路と同じ濃いめのグレーに塗り替えます。地形のメッシュも書き出します"><input type="checkbox" id="railGrey" checked> 地形の道床をグレーに塗り替える</label>
-        <label title="置き換えた線路（Sgauge）にも、日本式の架線柱（柱だけ）を立てます。単線・複線・3 線以上で形が変わります"><input type="checkbox" id="railPolesOld"> ⚡ 架線柱も立てる</label>
+        <label title="置き換えた線路（Sgauge）にも、日本式の架線柱と架線を立てます（当たり判定なし。トンネルや高架駅舎の下は天井から吊ります）。単線・複線・3 線以上で形が変わります"><input type="checkbox" id="railPolesOld"> ⚡ 架線柱も立てる</label>
         <button id="railApply">🚆 線路を置き換える（表示中のタイル）</button>
         <button id="railUndo">↶ 置き換えを取り消す（RailPoint の高さも戻す）</button>
         <div id="railInfo" class="info" style="font-size:11.5px">まだ置き換えていません</div>
@@ -408,7 +409,12 @@
       <button data-part="roof10">⛱ ホーム屋根（ここの前後 10 m）</button>
       <button data-part="roofAll">⛱ ホーム屋根（端から端まで）</button>
       <button data-part="bridge">🌉 こ線橋（線路をまたいで向こうへ）</button>
+      <button data-part="stname">🏷 駅名を付ける…</button>
       <button data-part="sign">🪧 駅名標（ここ）</button>
+      <button data-part="vending">🥤 自動販売機</button>
+      <button data-part="trash">🗑 ごみ箱</button>
+      <button data-part="led">🚉 発車標（屋根から吊る）</button>
+      <button data-part="clock">🕘 時計（屋根から吊る）</button>
       <div class="muted" style="font-size:11px;margin-top:2px" data-conc="1">高架駅舎（橋上駅舎）</div>
       <button data-part="stairs" data-conc="1">🪜 階段（上の駅舎へ）</button>
       <button data-part="concourse" data-conc="1">🏢 階段の上に高架駅舎をかける</button>

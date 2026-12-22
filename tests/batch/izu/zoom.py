@@ -14,7 +14,7 @@ def zoom(T,x0,x1,z0,z1,out,lines=[],w=12,dpi=75,lv=None):
     for l in lines:
         a.plot(l[:,0],l[:,1],'m-',lw=2)
     a.set_xlim(x0,x1);a.set_ylim(z0,z1);a.set_xticks(np.arange(x0,x1+1,50));a.set_yticks(np.arange(z0,z1+1,50));a.tick_params(labelsize=7,axis='x',rotation=90);a.grid(alpha=.35);plt.tight_layout();plt.savefig(out,dpi=dpi);plt.close()
-IZ=Ter('izu.npy',18200,700);MI=Ter('miura.npy',21700,2500)
+IZ=Ter('/home/claude/yk/izu.npy',18200,700);MI=Ter('/home/claude/yk/miura.npy',21700,2500)
 if __name__=='__main__':
     zoom(IZ,19400,19850,2150,3000,'z1.png',w=9)
     zoom(IZ,19150,19850,1400,2300,'z2.png',w=11)

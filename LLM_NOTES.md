@@ -43,3 +43,10 @@
 - fixBleed：並んだ線路のあいだに残った草色の細い三角形も道床の色にする（fillBetweenTracks）。
 - 点の高さ y は道床の高さ。RailPoint は道床 +0.5 m。既存の線路に寄せる区間は RailPoint − 0.5 を渡す。
 - `tests/batch/run.py <html> <mod> <rom> <overlay> <ops.json> <png の頭>`：画面なしで MOD を開き、ops を順に実行して overlay に保存する。`tests/batch/izu/` は横須賀線・伊東線・伊豆急の線形（design.py）、部品（gen.py / build.py）、検査（check.py＝穴・つながり・勾配・半径、clear.py＝建築限界）。
+
+## 1.2（2026-12-22）
+- 架線：catenarySoup が柱に加えてトロリ線・ちょう架線・ハンガーも作る（wireLine）。overheadIndex が地形・ホームの三角形から頭上の高さを出し、トンネル・高架駅舎の下は天井吊り、柱はホームと隣の線路をよける。当たり判定は既定で無し（railPolesHit）。タイルの端は決まった高さにして、となりとつながる。
+- 駅名：src/station.js。文字は canvas に描いて輪郭を三角形にする。pl.st = { name, kana, prev, next, color }。駅名標・高架駅舎と駅舎の看板・乗車位置の線に使う。小物 kind：vending / trash / led / clock。
+- タイル連結のあとに loadPlatforms を待つ（最後に連結したタイルのホームが読めないことがあった）。
+- `tests/batch/izu/`：finish.py（全駅の駅名・小物・全線の架線）、shore.py → dress.py（海岸の岩・岸壁・松・離岸堤・灯台、XML の id は swq_）、front.py（駅前広場・店・家、swf_）、holes.py（地形の小穴ふさぎ、swh_）、merge.py / apply.py（差し込む行を XML へ。既存の同じ id は消してから）。
+- MOD へ書くとき：手元に無いタイルの XML は、必ず PC の今の XML を読んでから insert_*.json を merge する（丸ごと上書きしない）。

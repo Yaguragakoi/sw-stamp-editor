@@ -1,3 +1,4 @@
+import { PROPS, boardMarks, nameBoard, nameSignMesh, propMesh } from "./station.js";
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import * as THREE from 'three';
@@ -5913,6 +5914,7 @@ async function openBackupDialog() {
           setStatus(`\u9023\u7D50\u3057\u3066\u3044\u305F\u30BF\u30A4\u30EB ${nm} \u3092\u3064\u306A\u304E\u76F4\u3057\u3066\u3044\u307E\u3059\u2026`);
           try {
             await addNeighborTile(state.tile.name, dx, dz);
+            await loadPlatforms();
           } catch (e) {
             console.error(e);
           }
@@ -7869,6 +7871,86 @@ async function polesAfterEdit() {
   }
 }
 
+// 線路の上にある物（トンネルの天井・高架駅舎・こ線橋・ホームの屋根）までの高さと、ホームの範囲
+function overheadIndex(nodes, T) {
+  let cell = 6;
+  let near = new Set();
+  let key = (i, j) => i * 4096 + j;
+  for (let n of Object.values(nodes)) {
+    for (let l of n.links) {
+      let q = nodes[l];
+      if (!q) {
+        continue;
+      }
+      let k = Math.max(1, Math.ceil(Math.hypot(q.p[0] - n.p[0], q.p[2] - n.p[2]) / cell));
+      for (let a = 0; a <= k; a++) {
+        let i = Math.floor((n.p[0] + (q.p[0] - n.p[0]) * a / k) / cell);
+        let j = Math.floor((n.p[2] + (q.p[2] - n.p[2]) * a / k) / cell);
+        for (let u = -2; u <= 2; u++) {
+          for (let v = -2; v <= 2; v++) {
+            near.add(key(i + u, j + v));
+          }
+        }
+      }
+    }
+  }
+  let grid = new Map();
+  let add = (p, ox, oz) => {
+    for (let o = 0; o < p.length; o += 9) {
+      let t = [p[o] - ox, p[o + 1], p[o + 2] - oz, p[o + 3] - ox, p[o + 4], p[o + 5] - oz, p[o + 6] - ox, p[o + 7], p[o + 8] - oz];
+      let area = (t[3] - t[0]) * (t[8] - t[2]) - (t[6] - t[0]) * (t[5] - t[2]);
+      if (Math.abs(area) < 0.002) {
+        continue;
+      }
+      let i0 = Math.floor(Math.min(t[0], t[3], t[6]) / cell);
+      let i1 = Math.floor(Math.max(t[0], t[3], t[6]) / cell);
+      let j0 = Math.floor(Math.min(t[2], t[5], t[8]) / cell);
+      let j1 = Math.floor(Math.max(t[2], t[5], t[8]) / cell);
+      for (let i = i0; i <= i1; i++) {
+        for (let j = j0; j <= j1; j++) {
+          let k = key(i, j);
+          if (near.has(k)) {
+            if (!grid.has(k)) {
+              grid.set(k, []);
+            }
+            grid.get(k).push(t);
+          }
+        }
+      }
+    }
+  };
+  if (state.terrain && state.terrain.soup) {
+    add(state.terrain.soup.pos, T.ox, T.oz);
+  }
+  let plats = state.platforms.filter(q => q.L.some(v => Math.abs(v[0] - T.ox) < 700 && Math.abs(v[2] - T.oz) < 700));
+  for (let q of plats) {
+    try {
+      add(platGeom(q).soup.pos, T.ox, T.oz);
+    } catch (e) {
+      console.error(e);
+    }
+  }
+  return {
+    ceilAt: (x, z, y) => {
+      let best = Infinity;
+      for (let t of grid.get(key(Math.floor(x / cell), Math.floor(z / cell))) || []) {
+        let D = (t[5] - t[8]) * (t[0] - t[6]) + (t[6] - t[3]) * (t[2] - t[8]);
+        let a = ((t[5] - t[8]) * (x - t[6]) + (t[6] - t[3]) * (z - t[8])) / D;
+        let b = ((t[8] - t[2]) * (x - t[6]) + (t[0] - t[6]) * (z - t[8])) / D;
+        if (a < -0.001 || b < -0.001 || a + b > 1.001) {
+          continue;
+        }
+        let h = a * t[1] + b * t[4] + (1 - a - b) * t[7] - y;
+        if (h > 3 && h < best) {
+          best = h;
+        }
+      }
+      return best;
+    },
+    onPlat: (x, z) => plats.some(q => platDist(q, [x + T.ox, 0, z + T.oz]) < q.W / 2 + 0.35)
+  };
+}
+
 async function rebuildPoles() {
   if (!state.tile) {
     return {
@@ -7922,11 +8004,14 @@ async function rebuildPoles() {
         P: ch.map(id => nodes[id].p)
       }));
       let junctions = Object.values(nodes).filter(n => n.links.length >= 3).map(n => [n.p[0], n.p[2]]);
+      let over = overheadIndex(nodes, T);
       let r = catenarySoup(p, {
         junctions,
+        ceilAt: over.ceilAt,
+        onPlat: over.onPlat,
         heightAt: (x, z) => T0 && T0.idx ? T0.idx.height(x + T.ox, z + T.oz, null) : null
       });
-      if (r.sections) {
+      if (r.soup.pos.length) {
         let tag = `swc_pole_n${wantN ? 1 : 0}_o${useO ? 1 : 0}`;
         let lines = [];
         writeMeshChunks(r.soup, 65520, true).forEach((buf, k) => {
@@ -7937,7 +8022,8 @@ async function rebuildPoles() {
 		</mesh>`);
         });
         txt = insertInto(txt, "meshes", lines);
-        if (r.phys.pos.length) {
+        // 当たり判定は、頼まれたときだけ（ふつうは柱も架線も無し）
+        if (r.phys.pos.length && $("railPolesHit").checked) {
           let pf = `meshes/sw_rails/${T.name}_poles.phys`;
           state.railFiles.set(pf, writePhys(r.phys).buf);
           txt = insertInto(txt, "physics_meshes", [`		<physics_mesh id="${tag}_phys" file_name="${pf}">
@@ -9536,6 +9622,7 @@ $("railApply").onclick = async () => {
   await polesAfterEdit();
 };
 $("railPoles").onchange = () => rebuildPoles().then(r => setStatus(r.sections ? `\u67B6\u7DDA\u67F1\u3092\u7ACB\u3066\u307E\u3057\u305F\uFF08${r.sections} \u304B\u6240\uFF09` : "架線柱を外しました"));
+$("railPolesHit").onchange = () => rebuildPoles();
 $("railPolesOld").onchange = () => rebuildPoles().then(r => setStatus(r.sections ? `\u67B6\u7DDA\u67F1\u3092\u7ACB\u3066\u307E\u3057\u305F\uFF08${r.sections} \u304B\u6240\uFF09` : "架線柱を外しました"));
 // ---- 線路を引く（鉄道モードの中で点を打つ。道路の点の仕組みを使い、点は道路とは別に持つ）----
 state.railDraw = false;
@@ -10232,6 +10319,8 @@ function platGeom0(pl) {
       });
     } else if (pt.kind === "bridge") {
       r = bridgeMesh(pl.L, W2, back, pt.s, pt);
+    } else if (PROPS.includes(pt.kind)) {
+      r = propMesh(pt.kind, pl.L, W2, back, pt.s, b);
     } else if (pt.kind === "stairs") {
       r = stairsMesh(pl.L, W2, back, pt.s, pt);
     } else if (pt.kind === "concourse") {
@@ -10249,7 +10338,7 @@ function platGeom0(pl) {
   }
   for (let pt of parts) {
     if (pt.kind === "sign") {
-      let r = stationSignMesh(pl.L, W2, back, pt.s);
+      let r = pl.st ? nameSignMesh(pl.L, W2, back, pt.s, pl.st) : stationSignMesh(pl.L, W2, back, pt.s);
       S.push(r.soup);
       B.push(r.phys);
       boxes += r.boxes;
@@ -10272,6 +10361,38 @@ function platGeom0(pl) {
     col: Uint8Array.from(A.flatMap(q => Array.from(q.col))),
     nor: Float32Array.from(A.flatMap(q => Array.from(q.nor)))
   });
+  // 駅名を付けたホーム：乗車位置の線、駅舎と高架駅舎の駅名板
+  if (pl.st) {
+    if (pl.W > 2.6) {
+      S.push(boardMarks(pl.L, W2, back).soup);
+    }
+    let B0 = {
+      pos: [],
+      col: [],
+      nor: []
+    };
+    let col = pl.st.color || [34, 70, 140];
+    let text = pl.st.name + "駅";
+    for (let pt of parts) {
+      if (pt.kind === "concourse") {
+        let F = frameAt(pl.L, W2, back, pt.s);
+        let y = pt.hb + 3.4 + 0.95;
+        for (let [z, k] of [[pt.z0 - 0.82, -1], [pt.z1 + 0.82, 1]]) {
+          nameBoard(B0, F.P(pt.len / 2, z, y), [F.o[0] * k, 0, F.o[1] * k], Math.min(pt.len * 0.8, 2.2 + pl.st.name.length * 1.5), 1.25, text);
+        }
+        // ホームの端から見える側（線路の向き）にも
+        for (let [x, k] of [[-0.82, -1], [pt.len + 0.82, 1]]) {
+          nameBoard(B0, F.P(x, (pt.z0 + pt.z1) / 2, y), [F.d[0] * k, 0, F.d[1] * k], Math.min((pt.z1 - pt.z0) * 0.8, 2.2 + pl.st.name.length * 1.5), 1.25, text);
+        }
+      } else if (pt.kind === "house") {
+        let F = frameAt(pl.L, W2, back, pt.s);
+        nameBoard(B0, F.P(0, 5.72, 3.55), [F.o[0], 0, F.o[1]], 4.6, 0.85, text);
+      }
+    }
+    if (B0.pos.length) {
+      S.push(B0);
+    }
+  }
   // 同じ平面で色ちがいの面が重なるところ（ちらつき）は、あとから足した面を少し手前へ
   let soup = cat(S);
   deflicker(soup);
@@ -10280,6 +10401,63 @@ function platGeom0(pl) {
     phys: cat(B),
     boxes
   };
+}
+
+// 駅名を、同じ駅（80 m 以内）のホームぜんぶに付ける。隣の駅の左右は、ホームの点の並びに合わせて入れかえる
+function setStation(pi, st) {
+  let p0 = state.platforms[pi];
+  let dir = q => {
+    let a = q.L[0];
+    let b = q.L[q.L.length - 1];
+    return [b[0] - a[0], b[2] - a[2]];
+  };
+  let d0 = dir(p0);
+  let mid = p0.L[Math.floor(p0.L.length / 2)];
+  let n = 0;
+  for (let q of state.platforms) {
+    if (q === p0 || q.tile === p0.tile && platDist(q, mid) < 80) {
+      let d = dir(q);
+      let flip = d[0] * d0[0] + d[1] * d0[1] < 0;
+      q.st = {
+        ...st,
+        prev: flip ? st.next : st.prev,
+        next: flip ? st.prev : st.next
+      };
+      writePlatform(q);
+      n++;
+    }
+  }
+  return n;
+}
+
+// 駅の出口の足もと（地面に下りた所）：[{ name, p:[x, y, z], d:線路の向き, o:外向き }]
+function stationExits() {
+  let out = [];
+  for (let q of state.platforms) {
+    for (let pt of q.parts || []) {
+      if (pt.kind !== "concourse" && pt.kind !== "house" && pt.kind !== "entrance") {
+        continue;
+      }
+      let F = frameAt(q.L, q.W / 2, platBack(q), pt.s);
+      let put = (x, z, y, k) => out.push({
+        name: q.st ? q.st.name : "",
+        tag: q.tag,
+        kind: pt.kind,
+        p: F.P(x, z, y),
+        d: F.d,
+        o: [F.o[0] * k, F.o[1] * k]
+      });
+      if (pt.kind === "concourse") {
+        for (let e of pt.exits || []) {
+          let k = e.end === "z0" ? -1 : 1;
+          put(2.6 + Math.max(1, Math.ceil(e.drop / 0.18)) * 0.3, (e.end === "z0" ? pt.z0 : pt.z1) + k * 1.3, pt.hb - e.drop, k);
+        }
+      } else {
+        put(0, pt.kind === "house" ? 7.5 : 2.5, -1.2, 1);
+      }
+    }
+  }
+  return out;
 }
 
 // 屋根を突き抜けるもの（階段室・こ線橋・高架駅舎）を、全部のホームから集める（世界座標）
@@ -11107,6 +11285,22 @@ function addPlatPart0(pi, kind, s, seam = false) {
       s: Math.min(Math.max(1.4, s), tot - 1.4)
     });
     msg = "入口（ホームから地面までの階段と屋根）を置きました";
+  } else if (PROPS.includes(kind)) {
+    pl.parts.push({
+      kind,
+      s,
+      seam
+    });
+    msg = "小物を置きました";
+  } else if (kind === "stname") {
+    let v = window.prompt("駅名,よみがな,となりの駅（ホームの始まり側）,となりの駅（終わり側）\n例：大船,おおふな,戸塚,鎌倉", pl.st ? [pl.st.name, pl.st.kana, pl.st.prev, pl.st.next].join(",") : "");
+    if (!v) {
+      return;
+    }
+    let [name, kana, prev, next] = v.split(/[,、，]/).map(q => q.trim());
+    let n = setStation(pi, { name, kana, prev, next });
+    setStatus(`駅名を「${name}」にしました（近くのホーム ${n} 枚）`);
+    return;
   } else if (kind === "bench") {
     pl.parts.push({
       kind: "bench",
@@ -15519,7 +15713,7 @@ function rebuildPlusButtons() {
         b.className = "plusBtn";
         b.textContent = "＋";
         b.title = `${label}\u306B ${nm} \u3092\u9023\u7D50`;
-        b.onclick = () => addNeighborTile(pt.name, dx, dz).catch(e => {
+        b.onclick = () => addNeighborTile(pt.name, dx, dz).then(loadPlatforms).catch(e => {
           console.error(e);
           alert("タイルを連結できませんでした: " + e.message);
         });
@@ -15688,7 +15882,11 @@ const llmOps = {
       let y = T && T.idx && T.idx.height(x, z, 0) || 0;
       let w = root.localToWorld(new THREE.Vector3(x, y, z));
       controls.target.copy(w);
-      camera.position.copy(w).add(o.view === "top" ? new THREE.Vector3(0.01, size, 0.01) : new THREE.Vector3(size * 0.45, size * 0.55, size * 0.45));
+      if (o.eye) {
+        // eye:[x, y, z] から at:[x, y, z] を見る（タイルの座標）
+        controls.target.copy(root.localToWorld(new THREE.Vector3(...o.at)));
+        camera.position.copy(root.localToWorld(new THREE.Vector3(...o.eye)));
+      } else camera.position.copy(w).add(o.view === "top" ? new THREE.Vector3(0.01, size, 0.01) : new THREE.Vector3(size * 0.45, size * 0.55, size * 0.45));
       controls.update();
     }
     renderer.render(scene, camera);
@@ -15999,6 +16197,9 @@ Object.assign(llmOps, {
     if (o.replaced !== undefined) {
       $("railPolesOld").checked = !!o.replaced;
     }
+    if (o.solid !== undefined) {
+      $("railPolesHit").checked = !!o.solid;
+    }
     return await rebuildPoles();
   },
   realTerrain: async o => {
@@ -16028,6 +16229,7 @@ Object.assign(llmOps, {
     let e = [];
     for (let [i, s] of tiles) {
       await addNeighborTile(state.tile.name, +i, +s);
+      await loadPlatforms();
       e.push([i, s]);
     }
     return {
@@ -16346,6 +16548,16 @@ Object.assign(llmOps, {
       changed: $("status").textContent !== before
     };
   },
+  // 駅名：近くのホーム全部に。prev＝ホーム platform の始まり側の隣、next＝終わり側。color [r, g, b] は路線の色
+  setStation: async o => ({
+    platforms: setStation(+o.platform, {
+      name: o.name,
+      kana: o.kana,
+      prev: o.prev,
+      next: o.next,
+      color: o.color
+    })
+  }),
   flatIsland: async o => {
     if (o.range) {
       $("flatRange").value = o.range;
@@ -17480,6 +17692,7 @@ const llm = llm_K2({
 window.__swEditor = {
     setRailDraw,
     undoRoad,
+  stationExits,
   getRealField: () => getRealField,
   roadConflicts,
   tunnelCoreAt,
