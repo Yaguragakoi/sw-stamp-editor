@@ -27,7 +27,13 @@ def pack(L):
     """駅の部品：ホームの番号は、開いたタイルに前からある数だけずらす"""
     P=[{k:v for k,v in o.items() if k not in('max','opt','note')} for o in L if o['op'] in('placePlatform','platformPart')]
     return [dict(op='js',code='const n0=E.state.platforms.length,L=%s,er=[];for(const o of L){const a={...o};delete a.op;if(o.op==="platformPart")a.platform+=n0;try{await E.llmOps[o.op](a,{})}catch(e){er.push((o.kind||"plat")+":"+String(e.message||e).slice(0,80))}}return JSON.stringify([n0,E.state.platforms.length,er])'%json.dumps(P,ensure_ascii=False),note='駅',max=900)]
-def one(p,a,b,v,C,note,snap,dense=(),**k): return dict(op='drawTrack',points=[q[:3]+['ground'] for q in pts(p,a,b,v,C,dense=dense)],snap=snap,exact=True,allowConflict=True,autoBridge=99,note=note,max=400,**k)
+def trim(P,snap):
+    # つなぐ端のすぐ先の点は落とす（既存の点に吸い付いたとき、後ろへ戻る形になるのを防ぐ）
+    d=lambda a,b:((a[0]-b[0])**2+(a[1]-b[1])**2)**.5
+    if snap in('start','ends'): P=P[:1]+[q for q in P[1:] if d(q,P[0])>11 or q is P[-1]]
+    if snap=='ends': P=[q for q in P[:-1] if d(q,P[-1])>11 or q is P[0]]+P[-1:]
+    return P
+def one(p,a,b,v,C,note,snap,dense=(),**k): return dict(op='drawTrack',points=trim([q[:3]+['ground'] for q in pts(p,a,b,v,C,dense=dense)],snap),snap=snap,exact=True,allowConflict=True,autoBridge=99,note=note,max=400,**k)
 def gnd(p,q,v): return float(hgt(p.at(np.array([q]),v))[0])
 EXIT=[];INFO={}
 def station(n,p,a,b):
@@ -47,7 +53,7 @@ def full():
     # 塩尻
     a,b=A['塩尻'];C=center(18,13);r=ramp(b+6,b+104,15,0);o=[]
     for v in(2.5,-2.5): q=pts(W_,B['塩尻W'][1]+4,B['塩尻W'][1]+30,v,C)[::-1]+pts(P_,a+2,b+104,lambda q,v=v:r(q)-v,C,dense=[(b+6,b+104)]);o.append(dict(op='drawTrack',points=[k[:3]+['ground'] for k in q],snap='ends',exact=True,terrain=False,allowConflict=True,note='西線 塩尻',max=400))
-    s=St(P_,C);s.n=0;s.island(a+2,b-2,2.5,12.5,56,'塩尻 島');p1=s.side(a+2,b-2,-2.5,-1,None,'塩尻 東');p2=s.side(a+2,b-2,17.5,1,None,'塩尻 西')
+    s=St(P_,C);s.n=0;s.island(a+2,b-2,2.5,12.5,56,'塩尻 島',exits=('exitFar','concOut+','concOut+','concOut+','exitOut'));p1=s.side(a+2,b-2,-2.5,-1,None,'塩尻 東');p2=s.side(a+2,b-2,17.5,1,None,'塩尻 西')
     O['塩尻']=openop(tls(P_,a-60,b+110),(18,13))+o+pack(s.ops)
     m=a+2+56;
     for g in(1,-1): x=P_.at(m,7.5+g*19.);d=P_.at(m,g*20.)-P_.at(m,g*10.);d/=np.hypot(*d);EXIT.append(dict(name='塩尻',tag='c',kind='concourse',p=[float(x[0]),65.,float(x[1])],d=[float(d[1]),float(-d[0])],o=d.tolist()))

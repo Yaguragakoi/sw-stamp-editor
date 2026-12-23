@@ -5,7 +5,9 @@ from dem import center
 E,IC,RO,RM,LO,AK=pickle.load(open('net.pkl','rb'));ALL=[E]+RO+RM+[LO];XP=[E,RM[0]]
 class _GL(dict):
     def __missing__(s,k):
-        import importlib.util as u;sp=u.spec_from_file_location('gl_','/home/claude/town/glyphs.py');M=u.module_from_spec(sp);sp.loader.exec_module(M);s[k]=M.text(k);return s[k]
+        if '_m' not in _GL.__dict__:
+            import importlib.util as u;sp=u.spec_from_file_location('gl_','/home/claude/town/glyphs.py');M=u.module_from_spec(sp);sp.loader.exec_module(M);_GL._m=M
+        s[k]=_GL._m.text(k);return s[k]
 GL2=_GL({k:np.array(v).reshape(-1,3,2) for k,v in json.load(open('glyph2.json')).items()})
 AS=(74,76,80);AS2=(82,83,86);WHT=(236,236,230);YEL=(226,190,70);CON=(176,174,168);CON2=(150,149,144);GRS=(112,134,84);STEEL=(150,156,162);GRN=(18,104,70);BRG=(92,128,122)
 class Soup2:
@@ -40,12 +42,121 @@ def pick(p,mx=12.):
     keep=set()
     for a,b in [(g[0]-g[2],g[0]+g[2]) for g in p.gap]+[(a-3,b+3) for a,b,*_ in p.xr]+[(a,b) for a,b,_ in p.tun]:
         for q in(a,b): keep.add(int(np.clip(np.searchsorted(p.d,q),0,n-1)))
+    for j in JO.get(id(p),[]):
+        for u in np.arange(0,34,4.): keep.add(int(np.clip(np.searchsorted(p.d,p.L-u if j['e'] else u),0,n-1)))
     while I[-1]<n-1:
         i=I[-1];j=i+1
         while j+1<n and j not in keep and p.d[j+1]-p.d[i]<=mx and abs(th[j+1]-th[i])<.05 and np.abs(p.y[i:j+2]-np.interp(p.d[i:j+2],[p.d[i],p.d[j+1]],[p.y[i],p.y[j+1]])).max()<.03: j+=1
         I.append(j)
     return I
-def P3(p,q,v,dy=0.): a=p.at(q,v);return np.array([a[0],float(p.h(q))+dy,a[1]])
+# ---- 継ぎ目：枝道の端を、つなぐ相手の路面の縁でぴったり切り、高さと傾きを合わせる ----
+JO={}
+def ss_(x): x=min(1.,max(0.,x));return x*x*(3-2*x)
+class Host:
+    def __init__(s,o): s.o=o;s.q=np.arange(0,o.L,.25);s.P=o.at(s.q);s.N=o.at(s.q,1.)-s.P;s.T=cKDTree(s.P)
+    def pr(s,a): i=int(s.T.query(a)[1]);dq=(a-s.P[i])@np.array([s.N[i][1],-s.N[i][0]]);return float(np.clip(s.q[i]+dq,0,s.o.L)),float((a-s.P[i])@s.N[i])
+_H={}
+def host(o):
+    if id(o) not in _H: _H[id(o)]=Host(o)
+    return _H[id(o)]
+def prep_joints():
+    for p in RO+RM:
+        L_=[]
+        if p.kind=='ramp': r=next((r for r in RO if r.ic==p.ic),None);L_=[(r,1)] if r else []
+        else: L_=([(p.join[0],1)] if getattr(p,'join',None) else [])+([(p.join0[0],0)] if getattr(p,'join0',None) else [])
+        for o,e in L_:
+            h=host(o);W=float(p.w[-1]) if p.kind=='ramp' else p.W;f=lambda k:p.L-k if e else k;sd=1 if h.pr(p.at(f(16.)))[1]>0 else -1;V=np.linspace(-W,W,7);C=[]
+            for v in V:
+                c=0.
+                for k in np.arange(0,30,.1):
+                    if h.pr(p.at(f(k),v))[1]*sd>=o.W-.3: c=k;break
+                C.append(f(c))
+            JO.setdefault(id(p),[]).append(dict(h=h,o=o,e=e,sd=sd,V=V,C=np.array(C),W=W));q0,q1=sorted(h.pr(p.at(C[k],V[k]))[0] for k in(0,-1));rf=6.5
+            o.gap.append(((q0+q1)/2,sd,(q1-q0)/2+rf+.5));o.__dict__.setdefault('open',[]).append((q0-rf*.75,q1+rf*.75,sd))
+def P3(p,q,v,dy=0.):
+    J=JO.get(id(p))
+    if J:
+        for j in J:
+            c=float(np.interp(v,j['V'],j['C']));q=min(q,c) if j['e'] else max(q,c)
+        a=p.at(q,v);y=float(p.h(q))
+        for j in J:
+            if abs(q-(p.L if j['e'] else 0))>40: continue
+            qh,l=j['h'].pr(a);w=1-ss_(max(0.,l*j['sd']-j['o'].W)/18.)
+            if w>0: y=y*(1-w)+w*float(j['o'].h(qh))
+        return np.array([a[0],y+dy,a[1]])
+    a=p.at(q,v);return np.array([a[0],float(p.h(q))+dy,a[1]])
+def corners():
+    """継ぎ目の角を丸め、停止線を引く"""
+    n=0
+    for p in RO+RM:
+        for j in JO.get(id(p),[]):
+            o,h,sd,W=j['o'],j['h'],j['sd'],j['W'];ins=-1 if j['e'] else 1
+            for v in(-W,W):
+                c=float(np.interp(v,j['V'],j['C']));C=P3(p,c,v);qc,_=h.pr(C[[0,2]]);q_,_=h.pr(p.at(c,0.));s=1 if qc>q_ else -1;rf=min(6.5,(o.L-qc-1 if s>0 else qc-1))
+                if rf<2: continue
+                A=p.at(c+ins*rf,v);B=o.at(qc+s*rf,sd*(o.W-.12));T=np.linspace(0,1,7);X=[(1-t)**2*A+2*t*(1-t)*C[[0,2]]+t*t*B for t in T]
+                if MR.query(np.array(X))[0].min()<3.2: continue
+                Y=[]
+                for t,x in zip(T,X):
+                    qh,l=h.pr(x);w=1-ss_(max(0.,l*sd-o.W)/18.);qp=c+ins*rf*(1-t)**2;Y.append(float(p.h(qp))*(1-w)+w*float(o.h(qh)))
+                X=[np.array([x[0],y,x[1]]) for x,y in zip(X,Y)];g=[min(float(G(x[[0,2]])[0]),x[1])-.7 for x in X];n+=1
+                for a,b,ga,gb in zip(X[:-1],X[1:],g[:-1],g[1:]):
+                    S_.tri(C,a,b,AS,(0,1,0),hit=True);w_=(a+b)/2-C;S_.q(a,b,(b[0],gb,b[2]),(a[0],ga,a[2]),CON2,(w_[0],0,w_[2]),hit=True)
+                for a,b in zip(X[:-1],X[1:]):   # 角の白線
+                    ua,ub=[(C-k)/max(np.hypot(*(C-k)[[0,2]]),.3) for k in(a,b)];l=lambda k,u,e:np.array([k[0]+u[0]*e,k[1]+.035,k[2]+u[2]*e]);S_.q(l(a,ua,.48),l(b,ub,.48),l(b,ub,.62),l(a,ua,.62),WHT,(0,1,0))
+            # 停止線：相手の道へ出ていく側の車線
+            if p.kind=='ramp' and p.sd*p.di>0: continue
+            q0=float(j['C'].min() if j['e'] else j['C'].max())+ins*2.2;v0,v1=((.2,W-.6) if j['e'] else (-W+.6,-.2)) if p.kind!='ramp' else (-W+.7,W-.7)
+            S_.q(P3(p,q0-.2,v0,.036),P3(p,q0+.2,v0,.036),P3(p,q0+.2,v1,.036),P3(p,q0-.2,v1,.036),WHT,(0,1,0))
+    print('角',n)
+EXs=[e for e in json.load(open('/home/claude/coast2/exits.json'))+json.load(open('/home/claude/shin/exits_shin.json'))]
+def yards(r):
+    """広場のない駅：駅舎の口から道の端までを小さな駅前広場にする"""
+    if r.name=='小牧JCT連絡路': return
+    r.yd=[0.,0.]
+    for e_,Y in((0,r.y0),(-1,getattr(r,'y1',None))):
+        if Y is None: continue
+        e=min(EXs,key=lambda e:np.hypot(e['p'][0]-r.l[e_][0],e['p'][2]-r.l[e_][1]));p=np.array([e['p'][0],e['p'][2]]);D_=np.hypot(*(p-r.l[e_]))
+        if D_>6.5 or abs(e['p'][1]-Y)>.6: continue
+        o=np.array(e['o']);o=o/np.hypot(*o);d=np.array([o[1],-o[0]]);dep=13. if r.L>60 else 7.;W=lambda u,v:p+d*u+o*v;U=[]
+        for sg in(-1,1):   # 横へ広げられる幅
+            best=5.
+            for u in np.arange(5.,13.1,.5):
+                q=np.array([W(sg*u,v) for v in np.linspace(1.2,dep,5)])
+                if G(q).max()>Y+.05 or MR.query(q)[0].min()<4.6 or any(inother(r,x,Y) for x in q): break
+                best=u
+            U.append(best)
+        u0,u1=-U[0],U[1];K=[W(u0,-.4),W(u1,-.4),W(u1,dep),W(u0,dep)];V3=lambda a,h=0.:(a[0],Y+h,a[1]);y_=-.012
+        r.yd[0 if e_==0 else 1]=dep-4.2;OUT_.append((r,p,o,d,dep,u0,u1,Y))
+        S_.q(V3(W(u0,2.6),y_),V3(W(u1,2.6),y_),V3(W(u1,dep),y_),V3(W(u0,dep),y_),AS,(0,1,0),hit=True)
+        S_.q(V3(W(u0,-.4),.0),V3(W(u1,-.4),.0),V3(W(u1,2.6),.0),V3(W(u0,2.6),.0),(168,166,158),(0,1,0),hit=True)
+        for a,b,n in((K[0],K[1],-o),(K[1],K[2],d),(K[2],K[3],o),(K[3],K[0],-d)):
+            for f0,f1 in((0,.5),(.5,1)):
+                x,y=a+(b-a)*f0,a+(b-a)*f1;g=[min(float(G(z)[0]),Y)-.8 for z in(x,y)];S_.q(V3(x),V3(y),(y[0],g[1],y[1]),(x[0],g[0],x[1]),CON2,(n[0],0,n[1]),hit=True)
+        for sg,ue in((-1,u0),(1,u1)):   # 両わき：低い縁石、花壇、街灯
+            if abs(ue)<6.4: continue
+            
+            for v_ in np.arange(2.8,dep-.3,.75):
+                c=W(ue-sg*.25,v_)
+                if np.hypot(*(r.l-c).T).min()>r.W+1.1: S_.box(c,o,d,.375,.2,Y-.1,Y+.3,CON,top=(196,194,188))
+            c=W(ue-sg*1.6,1.1);S_.box(c,d,o,1.0,.55,Y,Y+.5,(140,112,92),top=(96,124,70))
+            c=W(ue-sg*.5,2.);S_.box(c,d,o,.07,.07,Y,Y+4.8,(96,100,106),False);S_.box(W(ue-sg*.9,2.),d,o,.5,.12,Y+4.8,Y+4.95,(70,74,80),False);S_.L.append((c[0],Y+4.6,c[1],9,(7,6.6,5.4)))
+        if u1>8:   # バス停
+            c=W(u1-3.2,2.2);S_.box(c,d,o,.05,.05,Y,Y+2.4,(120,124,130),False);S_.box(c,d,o,.32,.05,Y+1.9,Y+2.5,(40,110,190),False)
+        YARD.append((e['name'],round(u0,1),round(u1,1),dep))
+YARD=[];OUT_=[]
+def yardedge():   # 外側の縁石（道の口はあける）
+    for r,p,o,d,dep,u0,u1,Y in OUT_:
+        for u in np.arange(u0,u1-.4,.75):
+            c=p+d*(u+.375)+o*(dep-.2)
+            if np.hypot(*(r.l-c).T).min()<r.W+1.1: continue
+            S_.box(c,d,o,.375,.2,Y-.1,Y+.3,CON,top=(196,194,188))
+def deadend(p,q,sg):
+    """行き止まり：車止めと赤白の板"""
+    i=int(np.clip(np.searchsorted(p.d,q),1,len(p.d)-1));t=p.t[i]*sg;n=np.array([-t[1],t[0]]);y=float(p.h(q));c=p.at(q)-t*.6
+    S_.box(c,t,n,.25,p.W,y-.4,y+.8,CON,top=(196,194,188));a=p.at(q,-p.W);b=p.at(q,p.W);g=min(float(G(np.array([a,b,p.at(q)])).min()),y)-1.;S_.q((a[0],y,a[1]),(b[0],y,b[1]),(b[0],g,b[1]),(a[0],g,a[1]),CON2,(t[0],0,t[1]),hit=True)
+    for k in range(8): v=-p.W+p.W/8*(2*k+1);S_.box(c-t*.0+n*v,t,n,.3,p.W/8,y+.85,y+1.25,(206,56,44) if k%2 else (238,238,234),False)
+    for v in(-p.W*.6,p.W*.6): S_.box(c+n*v,t,n,.08,.08,y+.8,y+1.3,STEEL,False);S_.L.append((*np.insert(c+n*v,1,y+1.5),4,(12,2,1)))
 PTS=collections.defaultdict(list);TUB=[]
 def others(p): return [(o,cKDTree(o.at(np.arange(0,o.L,2.)))) for o in ALL if o is not p]
 def line(p,a,b,v,w,col,dash=None,dy=.035):
@@ -62,6 +173,12 @@ def inother(p,c,y):
         q=_AP[i]
         if q[4]!=me and np.hypot(*(q[:2]-c))<q[3]-.15 and abs(q[2]-y)<2.8: return True
     return False
+def edge(p,a,b,s):
+    u=a
+    for c,sd,h in sorted(p.gap):
+        if sd!=s or c+h<a or c-h>b: continue
+        line(p,u,max(u,c-h),s*8.05,.2,WHT);line(p,max(u,c-h),c+h,s*8.05,.4,WHT,(3.5,3.5));u=max(u,c+h)
+    line(p,u,b,s*8.05,.2,WHT)
 def ribbon(p):
     I=pick(p);K=p.kind;d=p.d;y=p.y;SU=[(a,b) for a,b in SPAN] if p is ALL[0] else []
     w=width(p,d);g=p.gc;tunnel=lambda q:any(a-.5<=q<=b+.5 for a,b,_ in p.tun);cross=lambda q:any(a-3.2<=q<=b+3.2 for a,b,*_ in p.xr)
@@ -82,7 +199,7 @@ def ribbon(p):
         for k,(i,j) in enumerate(zip(I[:-1],I[1:])):
             qm=(d[i]+d[j])/2;wm=float(width(p,qm));ge=float(G(p.at(qm,s*(wm+.6)))[0]);hh=float(p.h(qm))-ge;on=False
             if K=='exp': on=not gap(qm,s) and qm>25
-            elif K=='loc': on=(el[k] or hh>2.0) and not gap(qm,s) and not cross(qm) and 6<qm and not (p.end is not None and qm>p.L-4)
+            elif K=='loc': on=(el[k] or hh>2.0) and not gap(qm,s) and not cross(qm) and max(6,getattr(p,'yd',(0,0))[0])<qm<p.L-getattr(p,'yd',(0,0))[1]+.01 and not (p.end is not None and qm>p.L-4)
             elif K=='loop': on=8<qm<p.L-8
             else:
                 inner=s==(-p.sd if True else 0)
@@ -90,6 +207,7 @@ def ribbon(p):
                 E=XP[p.xi];m=cKDTree(E.l[::1]);a_=p.at(qm);near=E.l[m.query(a_)[1]];sv=1 if (p.at(qm,1.)-a_)@(near-a_)>0 else -1
                 sep=float(np.interp(qm,d,p.sep));on=(s!=sv or sep>1.0) and qm<p.L-9 and not (s==sv and qm<30)
             if tunnel(qm): on=False
+            if on and K=='loc' and getattr(p,'yd',None) and any(p_[0] is p and p_[5]-.2<(p.at(qm,s*wm)-p_[1])@p_[3]<p_[6]+.2 and -.5<(p.at(qm,s*wm)-p_[1])@p_[2]<p_[4]-.3 for p_ in OUT_): on=False   # 小さな駅前広場の中
             if K=='loc' and p.join and qm>p.L-width(p.join[0],0)-1.2: on=False
             if K=='loc' and getattr(p,'join0',None) and qm<width(p.join0[0],0)+1.2: on=False   # つなぐ相手の路面の中
             if on and K in('loc','loop') and any(inother(p,p.at(u_,s*(float(width(p,u_))-.15)),float(p.h(u_))) for u_ in(d[i],qm,d[j])): on=False
@@ -123,17 +241,21 @@ def ribbon(p):
             S_.q(R(a,-.12,.85),R(b,-.12,.85),R(b,.12,.85),R(a,.12,.85),(196,194,188),(0,1,0),hit=True)
     # 区画線
     if K=='exp':
-        for s in(1,-1): _z=48 if '中央' in p.name else 0;line(p,48,p.L-_z,s*8.05,.2,WHT);line(p,58,p.L-6-_z,s*.75,.18,WHT);line(p,60,p.L-6-_z,s*4.4,.16,WHT,(6,9))
+        for s in(1,-1): _z=48 if '中央' in p.name else 0;edge(p,48,p.L-_z,s);line(p,58,p.L-6-_z,s*.75,.18,WHT);line(p,60,p.L-6-_z,s*4.4,.16,WHT,(6,9))
         for s in(1,-1): line(p,2,46,s*3.4,.2,WHT)
     elif K=='loc':
-        X=[(a-3.4,b+3.4) for a,b,*_ in p.xr];cuts=sorted([0]+[q for x in X for q in x]+[p.L-4.5]);
+        X=[(a-3.4,b+3.4) for a,b,*_ in p.xr];yd=getattr(p,'yd',(0,0));cuts=sorted([yd[0]]+[q for x in X for q in x]+[p.L-max(4.5,yd[1])]);
         for a,b in zip(cuts[::2],cuts[1::2]):
-            for s in(1,-1): line(p,a,b,s*3.45,.14,WHT)
+            for s in(1,-1):
+                u=a
+                for g0,g1,_ in sorted(g for g in getattr(p,'open',[]) if g[2]==s and g[1]>a and g[0]<b): line(p,u,max(u,g0),s*3.45,.14,WHT);u=max(u,g1)
+                line(p,u,b,s*3.45,.14,WHT)
             line(p,a+3,b-3,0,.14,WHT,(5,5))
         for a,b,yy in p.xr:   # 踏切：停止線・警標
             for q,sg in((a-3.6,-1),(b+3.6,1)):
                 if not 2<q<p.L-2: continue
                 S_.q(P3(p,q-.22,-3.4 if sg<0 else 0.1,.035),P3(p,q+.22,-3.4 if sg<0 else .1,.035),P3(p,q+.22,-.1 if sg<0 else 3.4,.035),P3(p,q-.22,-.1 if sg<0 else 3.4,.035),WHT,(0,1,0))
+                if MR.query(p.at(q+sg*-1.,(1 if sg<0 else -1)*4.75))[0]<2.7: continue   # 斜めの踏切で線路に近すぎる所には立てない
                 s=1 if sg<0 else -1;c=P3(p,q+sg*-1.,s*4.75);t=p.t[np.searchsorted(d,q)-1];nn=p.n[np.searchsorted(d,q)-1];g0=float(G(c[[0,2]])[0]);c[1]=max(c[1],g0)
                 S_.box(c[[0,2]],t,nn,.08,.08,min(g0,c[1])-.6,c[1]+3.4,(60,62,66),True)
                 for u,col in((.9,(228,196,60)),(-.9,(228,196,60))): S_.beam(c+[nn[0]*-.55,2.9-u*.35,nn[1]*-.55],c+[nn[0]*.55,2.9+u*.35,nn[1]*.55],.16,col)
@@ -224,6 +346,7 @@ def bridge():
 def sign(p,q,v0,v1,face,lines,y0=5.6,board=(7.4,2.7),post=True):
     """face=±1：+q へ進む車から見えるなら −1"""
     t=np.array([np.interp(q,p.d,p.t[:,0]),np.interp(q,p.d,p.t[:,1])]);n=np.array([-t[1],t[0]]);y=float(p.h(q));vm=(v0+v1)/2;f=t*face
+    if post and min(MR.query(p.at(q,v))[0] for v in(v0,v1,vm))<4: return
     for v in((v0,v1) if post else ()): c=p.at(q,v);S_.box(c,t,n,.18,.18,min(y,float(G(c)[0]))-.8 if y-G(c)[0]<3 else y-.8,y+y0+board[1]+.1,STEEL)
     if post:
         for z in(y0+.3,y0+board[1]-.2): a,b=p.at(q,v0),p.at(q,v1);S_.beam((a[0],y+z,a[1]),(b[0],y+z,b[1]),.18,STEEL)
@@ -248,7 +371,14 @@ def wheel(c):
     for k in range(n): a=2*math.pi*k/n;q=C(a,0);S_.box(q[[0,2]],u,w,.75,.75,q[1]-2.1,q[1]-.4,col[k%6],False,top=(240,240,240))
     S_.box(c,u,w,13,5.5,g-2,g+.35,(182,180,172))
 if __name__=='__main__':
+    prep_joints()
+    for r in RO: yards(r)
+    exec(open('/home/claude/road/pa.py').read(),globals());parks();pickle.dump(PARK,open('/home/claude/road/park.pkl','wb'))
     for p in ALL: ribbon(p)
+    yardedge()
+    corners()
+    for r in RO:
+        if r.ic and not getattr(r,'join',None) and not any(o is not r and min(np.hypot(*(o.l[k]-r.l[-1])) for k in(0,-1))<7 for o in RO): deadend(r,r.L,1)
     bridge();wheel(LO.c)
     nm={'岐阜羽島':'一宮'}
     for c in IC:
@@ -259,6 +389,7 @@ if __name__=='__main__':
         q=r.L-205
         if q>20: sign(r,q,3.4,7.4,-1,[rd,N],2.2,(4.,2.2))
     E=XP[0];sign(XP[1],90,0,10.2,-1,['中央自動車道'],5.6,(7.4,2.));sign(E,AN[0]-160,0.,10.2,-1,['明石海峡大橋']);sign(E,90,0,10.2,-1,['東名高速'],5.6,(7.4,2.));
+    print('小さな駅前',YARD)
     V=np.array(S_.V);C=np.array(S_.VC,np.uint8);P=np.array(S_.P);print('三角形',len(V),'当たり',len(P),'範囲',V.min((0,1)).round(),V.max((0,1)).round(),np.isfinite(V).all())
     pickle.dump(([(p.name,a,b) for p,a,b in TUB],dict(PTS)),open('extra.pkl','wb'))
     od='/home/claude/out_road';os.system('rm -rf '+od);os.makedirs(od+'/meshes/sw_hw');INS={}

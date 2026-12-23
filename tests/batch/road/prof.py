@@ -35,6 +35,7 @@ for c in IC:
             u=np.arange(265*sc,WL-.01,-4.);u=np.r_[u,WL-.6] if u[-1]>WL else u;w=np.minimum(WR,WR*(265-u/sc)/36+.02);v=(WE+w)+(40-WE-WR)*ss((200-u/sc)/125);P=E.at(q0+di*u,sd*v);p=Path(P,f"{c['n']}ランプ",WR,'ramp');p.w=w;p.sep=np.abs(v)-w-WE;p.sd=sd;p.di=di;p.ic=c['n'];p.q0=q0;p.xi=c['x']
             e=p.env();yE=E.h(q0+di*u);K=cKDTree(r.at(np.arange(0,r.L,.5)));_,i=K.query(P[-1]);yl=float(r.h(i*.5));m=p.sep<.7;e=np.where(m,-20,e);j=int(m.sum())
             e[p.d>p.L-8]=np.minimum(e[p.d>p.L-8],yl);tprof(p,e,np.maximum(e,yE+(yl-yE)*ss((p.d-p.d[j-1])/(p.L-p.d[j-1]))),[(0,p.d[j-1],lambda q,f=(p.d.copy(),yE.copy()):np.interp(q,*f)),(p.L-3.,p.L,yl-.03)],[],.085 if sc==1 else .11,350.*sc**2,160.,4.)
+            p.tun=[(a_,min(b_,p.L-34.),c_) for a_,b_,c_ in p.tun if min(b_,p.L-34.)-a_>20]   # 出口のすぐ前に坑口を置かない
             p.merge=j;p.rq=i*.5;p.rs=1 if (r.at(p.rq,1.)-r.at(p.rq))@(P[-2]-P[-1])>0 else -1;r.gap.append((p.rq,p.rs,WR+4.5));RM.append(p);_a,_b=float(u[0])+3,float(u[min(j,len(u)-1)]);E.gap.append((q0+di*(_a+_b)/2,sd,(_a-_b)/2))
             if p.bad>.15: print('! ランプ',c['n'],sd,di,round(p.bad,2),'高さ',round(float(yE[0]),1),'→',round(yl,1))
 # ---- 淡路島のループ ----

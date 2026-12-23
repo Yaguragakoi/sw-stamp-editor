@@ -56,6 +56,7 @@ def use(P,r=1):
     ALLP.append(P);Q=(P[:,None]+_K[None]*.7).reshape(-1,2) if r else P;K=np.floor(Q/1000).astype(int)
     for k in {tuple(q) for q in K}: m=(K==k).all(1);i=(Q[m]-np.array(k)*1000.).astype(int).clip(0,999);_O.setdefault(k,np.zeros((1000,1000),bool))[i[:,1],i[:,0]]=1
 def taken(p,r=0): return bool(look(p)[2][0])
+_lp=np.concatenate([np.array(v) for v in pickle.load(open('/home/claude/road/extra.pkl','rb'))[1].values()]);_lp=_lp[KRD.query(_lp)[0]>.95];use(_lp);use(_lp+[.9,.9]);use(_lp-[.9,.9])   # SA・駐車場の敷地には何も建てない
 def good(p,rl=8.):
     h,d,_=look(p);return None if np.isnan(h[0]) or d[0]<rl else float(h[0])
 def foot(c,ez,b,st=1.3):
@@ -68,7 +69,7 @@ def wet(p):
     k=tile(p)
     try: return ht(p)[0]
     except Exception: return -9
-MR_=[];M=[('諏訪湖マリーナ',(17200,9330),260),('浜名湖マリーナ',(12640,3330),420),('びわ湖マリーナ',(8000,8350),900),('逗子マリーナ',(22120,3150),700),('下田マリーナ',(18560,860),1100),('伊勢湾マリーナ',(8350,4900),900),('相模湾マリーナ',(21200,3560),900),('淡路マリーナ',(1300,5750),700),('三河マリーナ',(11500,3700),900)]
+MR_=[];M=[('浜名湖マリーナ',(12640,3330),420),('びわ湖マリーナ',(8000,8350),900),('逗子マリーナ',(22120,3150),700),('下田マリーナ',(18560,860),1100),('伊勢湾マリーナ',(8350,4900),900),('相模湾マリーナ',(21200,3560),900),('淡路マリーナ',(1300,5750),700),('三河マリーナ',(11500,3700),900)]
 for n,C,R in M:
     C=np.array(C,float);best=None
     for d in np.arange(0,R,16):
@@ -100,7 +101,14 @@ def ribbon(pts,ys,hw,av,V,P):
         i=I[-1];j=i+1
         while j+1<n and j-i<10 and np.abs(ys[i:j+2]-np.linspace(ys[i],ys[j+1],j+2-i)).max()<.02: j+=1
         I.append(j)
-    A=lambda i,v,dy=0:(pts[i][0]+nn[i][0]*v,ys[i]+dy,pts[i][1]+nn[i][1]*v)
+    
+    if n>9: I=sorted(set(I)|{1,2,3,4,n-5,n-4,n-3,n-2})
+    def A(i,v,dy=0):   # 道路に突き当たる端は、相手の路面の傾きに合わせる
+        x,z=pts[i][0]+nn[i][0]*v,pts[i][1]+nn[i][1]*v;y=ys[i]
+        if i<5 or i>n-6:
+            d_,k_=KRD.query((x,z))
+            if d_<5 and abs(RY[k_]-y)<.9: w_=1-max(0,d_-.6)/4.4;y=y*(1-w_)+(RY[k_]-.012)*w_
+        return (x,y+dy,z)
     for i,j in zip(I[:-1],I[1:]):
         for S_ in(V,P): S_.quad(A(i,-hw),A(j,-hw),A(j,hw),A(i,hw),ASP,(0,1,0))
         for s in(-1,1): V.quad(A(i,s*hw),A(j,s*hw),A(j,s*(hw+.25),-.7),A(i,s*(hw+.25),-.7),(150,148,140),(nn[i][0]*s,.2,nn[i][1]*s))
@@ -205,10 +213,10 @@ def zone(name,z):
 def nm(f,n): f.__name__=n;return f
 def city(name,F,R,PZ):
     """F：Site（原点・向き）、PZ：駅前広場の辞書か None"""
-    big=name in BIG;st=[];a=24 if big else 19;b=(46 if big else 34) if PZ else 0;du,dv=54.,43.;v00=26.5 if PZ else 9.;T=PZ['T'] if PZ else None
+    big=name in BIG;st=[];a=24 if big else 19;b=(46 if big else 34) if PZ else 0;du,dv=54.,43.;v00=27.2 if PZ else 9.;T=PZ['T'] if PZ else None
     def valid(p,u,v,hw):
         if PZ and abs(u)<a+2 and -3<v<22: return 'x'
-        if PZ and abs(u)<b+.6 and 21.4<v<31.6: return 'F'
+        if PZ and abs(u)<b+.6 and 21.4<v<33.8: return 'F'
         d,k=KRD.query(p)
         if d<hw*.5+1.6: return 'R'
         h=good(p,8.2 if hw<3.3 else 9.)
@@ -260,7 +268,7 @@ def city(name,F,R,PZ):
         for e,(end,pt) in enumerate(((0,'P0'),(-1,'P1'))):
             if l['e'][e] not in 'RF': continue
             p=l['P'][end];q=l[pt];t=(q-p)/max(1e-6,np.hypot(*(q-p)))
-            if l['e'][e]=='F': yy=T-.03;reach=next((k for k in np.arange(0,5,.25) if (lambda w:21.8<w[1]<31.2 and abs(w[0])<b)(((p+t*k-F.c)@F.d,(p+t*k-F.c)@F.o))),None)
+            if l['e'][e]=='F': yy=T-.03;reach=next((k for k in np.arange(0,5,.25) if (lambda w:21.8<w[1]<31.4 and abs(w[0])<b)(((p+t*k-F.c)@F.d,(p+t*k-F.c)@F.o))),None)
             else: dd,kk=KRD.query(p);yy=float(RY[kk])-.03;reach=next((k for k in np.arange(0,7,.25) if KRD.query(p+t*k)[0]<.55),None)
             if reach is None or abs(yy-l['y'][end])>1.3: continue
             m=min(len(l['y']),7);w=np.linspace(1,0,m)**1.3;dy=yy-l['y'][end]
@@ -390,7 +398,25 @@ for name,ex in ST.items():
         best=None
         for e in ex: F=Site(e,0,3);k=sum(good(F.w(u,v)) is not None for u in range(-60,61,15) for v in range(5,100,15));best=max(best,(k,id(F),F)) if best else (k,id(F),F)
         city(name,best[2],RAD.get(name,130),None)
-print('---- 道路沿い')
+# 駅前通りの、どこにもつながらない端：地面へ下ろす斜路か、車止め
+_ne=0
+for name,p in PZD.items():
+    F=Site.__new__(Site);F.c=np.array(p['c']);F.d=np.array(p['d']);F.o=np.array(p['o']);T=p['T'];b=p['b']
+    for sg,e in zip((-1,1),p.get('e',['J','J'])):
+        if e!='E': continue
+        q0=F.w(sg*b,27.2)
+        if len(STP) and min(np.hypot(*(P_[i]-q0).T) for _,P_ in STP for i in(0,-1))<6.5: continue
+        V,P,LT=V_[tile(q0)];_ne+=1;h=[ht(F.w(sg*(b+u),v))[0] for u in(5,9) for v in(24.,27.2,30.4)];g=float(np.median(h));n=max(4.,min(14.,abs(T-g)/.09));W=lambda u,v,y:(*F.w(sg*(b+u),v)[:1],y,F.w(sg*(b+u),v)[1])
+        if abs(T-g)<1.4 and max(h)-min(h)<1. and KR.query(np.array([F.w(sg*(b+u),v) for u in(2,n) for v in(23.2,27.2,31.2)]))[0].min()>6 and KRD.query(np.array([F.w(sg*(b+u),27.2) for u in(2,n)]))[0].min()>5:
+            ge=max(ht(F.w(sg*(b+n),v))[0] for v in(23.2,27.2,31.2))+.04
+            for S_ in(V,P):
+                S_.quad(W(0,23.2,T),W(n,23.2,ge),W(n,31.2,ge),W(0,31.2,T),ASP,(0,1,0))
+                for v,s_ in((23.2,-1),(31.2,1)): S_.quad(W(0,v,T),W(n,v,ge),W(n,v,ge-2),W(0,v,T-3),(150,148,142),(F.o[0]*s_,0,F.o[1]*s_))
+        else:
+            l=L();l.box(-4,4,0,.8,-.6,-.2,(176,174,168));l.box(-4,4,.85,1.2,-.62,-.18,(238,238,234),False)
+            for k in range(4): l.box(-4+2*k,-3+2*k,.84,1.21,-.63,-.17,(206,56,44),False)
+            l.place(q0,F.d*sg,T,V,P,LT)
+print('駅前通りの端',_ne);print('---- 道路沿い')
 SX=np.array([[e['p'][0],e['p'][2]] for e in E]);KST=cKDTree(SX);TOLL=[c['road'].at(c['road'].L-118.) for c in IC if c.get('road') is not None];_x=0
 print('道の駅',MICH)
 for p in RO:

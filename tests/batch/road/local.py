@@ -31,7 +31,7 @@ def route(name,starts,W,target):
             k=next(i for i in IC if i['n']==target[1]);T=[];E=XP[k['x']]
             for sd in(1,-1):
                 a=E.at(k['q'],sd*112.);
-                if c[idx(a)]>0 or True: allow(c,a,1);[allow(c,E.at(k['q'],sd*v),0) for v in(100.,106.)];T.append((a,[E.at(k['q'],sd*60.),E.at(k['q'],-sd*42.)],None,k,sd))
+                if c[idx(a)]>0 or True: allow(c,a,1);[allow(c,E.at(k['q'],sd*v),0) for v in(100.,106.)];T.append((a,[E.at(k['q'],sd*60.),E.at(k['q'],-sd*52.)],None,k,sd))
         elif target[0] in('end','end2'):
             E=XP[target[0]=='end2']
             z=0. if target[1]==0 else E.L;t=E.t[0] if z==0 else -E.t[-1];p=E.at(z);a=p-t*40;allow(c,a,1);allow(c,p-t*28,1);T=[(a,[p],None,None,0)]
@@ -46,7 +46,7 @@ def route(name,starts,W,target):
              if T: break
              for r in ROADS:
                 if target[1] and r.name not in target[1]: continue
-                for q in np.arange(25,r.L-(112 if r.ic else 25),12.):
+                for q in np.arange(25,r.L-(122 if r.ic else 25),12.):
                     if abs(float(r.h(q+7)-r.h(q-7)))/14>gr_: continue
                     if any(a-28<q<b+28 for a,b,*_ in r.xr) or any(abs(q-g[0])<34 for g in r.gap) or np.abs(r.h(np.array([q-12,q,q+12]))-G(r.at(np.array([q-12,q,q+12])))).max()>(4.5 if not target[2:] else target[2]) or any(a-12<q<b+12 for a,b,_ in r.tun): continue
                     for sd in(1,-1):
@@ -82,7 +82,7 @@ def route(name,starts,W,target):
     # つなぐ先に選べるよう、すぐ脇だけ通れるようにするのは T の点（30 m 脇）で足りる
     print(name,'長さ',round(r.L),'最小R',round(r.R),'踏切',len(r.xr),'新幹線',len(railx(r,3,'s')),'→',r.ic or (T[2][0].name if T[2] else '本線の端'),flush=True);return r
 def plaza(n): 
-    p=PZ[n];c,d,o=map(np.array,(p['c'],p['d'],p['o']));return [(c+d*s*p['b']+o*26.0,d*s,p['T'],24.) for s in(1,-1)]
+    p=PZ[n];c,d,o=map(np.array,(p['c'],p['d'],p['o']));return [(c+d*s*p['b']+o*27.2,d*s,p['T'],24.) for s in(1,-1)]
 def exit_(n):
     r=[]
     for e in EX_:
@@ -93,7 +93,6 @@ def exit_(n):
 JOB=[('国道246号','東京',[(139.728,35.672),(139.70,35.658),(139.665,35.643)],('end',0)),('首都高連絡','東京新幹線',[],('join',None)),
  ('保土ヶ谷バイパス','横浜',[(139.595,35.452),(139.535,35.475)],('ic','横浜町田')),('環状2号','新横浜',[],('join',None)),
  ('横浜新道','大船',[(139.535,35.40)],('join',None)),('県道21号','鎌倉',[],('join',None)),('国道134号','逗子',[],('join',None)),('国道16号','横須賀',[],('join',None)),('久里浜街道','久里浜',[],('join',None)),
- ('国道255号','小田原',[],('ic','大井松田')),
  ('#izu',None,None,None),
  ('国道246号 沼津','沼津',[],('ic','沼津')),('国道150号','静岡',[],('ic','静岡')),('駅南通り','静岡新幹線',[],('plaza','静岡')),
  ('国道152号','浜松',[],('ic','浜松')),('国道151号','豊橋',[(137.40,34.81)],('ic','豊川')),

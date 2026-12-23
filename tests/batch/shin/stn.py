@@ -106,6 +106,7 @@ def station(z):
     for q in np.arange(a+30,e-Lc-20,4):
         g_=[ht(*at(u,v)[:2]) for u in np.arange(q,q+Lc+1,6) for v in(-15,-9,-3,3,9,15)];s=(max(g_)-min(g_))+abs(q+Lc/2-(a+e)/2)*.01
         if best is None or s<best[0]: best=(s,q,max(g_),min(g_))
+    if n=='小田原': c0=3998.-Lc/2;g_=[ht(*at(u,v)[:2]) for u in np.arange(c0,c0+Lc+1,6) for v in(-15,-9,-3,3,9,15)];best=(0,c0,max(g_),min(g_))
     _,c0,gx,gn=best;c1=c0+Lc;F=max(gx,1.2)+.12-R;CE=SB-1.25   # 床・天井
     H=PT-F;run=H*1.72;stairs=[]
     for v0,v1,k in PF:
@@ -208,7 +209,7 @@ def station(z):
         for v,s in((sa,-1),(sb,1)):
             for hit,g in((True,0),): b.quad([(s0,F,v+s*.1),(s1,PT-.35,v+s*.1),(s1,PT+.1,v+s*.1),(s0,F+1.1,v+s*.1)],(204,206,204),(0,0,s),True);b.quad([(s0,F,v),(s1,PT-.35,v),(s1,PT+.1,v),(s0,F+1.1,v)],(204,206,204),(0,0,-s),True);b.quad([(s0,F+1.1,v),(s1,PT+.1,v),(s1,PT+.1,v+s*.1),(s0,F+1.1,v+s*.1)],(176,180,182),(0,1,0))
         # 駅名標・ベンチ・自販機
-        kana={'東京':'とうきょう','新横浜':'しんよこはま','静岡':'しずおか','名古屋':'なごや','京都':'きょうと','新大阪':'しんおおさか'}[n]
+        kana={'東京':'とうきょう','新横浜':'しんよこはま','静岡':'しずおか','小田原':'おだわら','名古屋':'なごや','京都':'きょうと','新大阪':'しんおおさか'}[n]
         busy=[(s0-2,s1+3)]+[(q-.35,q+.35) for q in U]
         def free(q,w): return not any(q+w>x and q-w<u_ for x,u_ in busy)
         for q in np.linspace(p0+18,p1-18,5):
@@ -264,7 +265,7 @@ def station(z):
     if n=='東京': LT+=[(at(q,v)[0],DP.YD+h,at(q,v)[1]) for q,v,h in((600,-31,12.6),(690,-31,12.6),(790,-31,12.6),(745,-55,6.6),(770,-55,6.6),(795,-55,6.6))]
     ex=[]
     for s in(1,-1):
-        x,zz,_=at(en,s*(X+.4));x2,z2,_=at(en,s*(X+1.4));t_=at(en+1,0);t0=at(en,0);ex.append(dict(name=n if n not in('東京','名古屋','京都','静岡') else n+'新幹線',tag='shin',kind='concourse',p=[x,R+F,zz],d=[t_[0]-t0[0],t_[1]-t0[1]],o=[x2-x,z2-zz]))
+        x,zz,_=at(en,s*(X+.4));x2,z2,_=at(en,s*(X+1.4));t_=at(en+1,0);t0=at(en,0);ex.append(dict(name=n if n not in('東京','名古屋','京都','静岡','小田原') else n+'新幹線',tag='shin',kind='concourse',p=[x,R+F,zz],d=[t_[0]-t0[0],t_[1]-t0[1]],o=[x2-x,z2-zz]))
     print(n,'床',round(F+R,2),'地盤',round(gn,1),round(gx,1),'階高',round(H,2),'桁下',round(CE-F,2),'三角形',b.V.ntri(),b.P.ntri())
     AUD.append((n,b.O));return b,LT,ex
 AUD=[]

@@ -18,9 +18,12 @@ for p in ALL:
     q=np.arange(0,p.L,1.5);t=np.zeros(len(q),bool)
     for a,b,_ in p.tun: t|=(q>a+1)&(q<b-1);TB.append((p,max(0,a-1.5),min(p.L,b+1.5)))
     P.append(p.at(q[~t]));Y.append(p.h(q[~t]));Wd.append(wid(p,q[~t]))
+if os.path.exists('/home/claude/road/parksel.pkl'):   # 駐車場の敷地も平らに
+    for i,q0,sd,kind,*_ in pickle.load(open('/home/claude/road/parksel.pkl','rb')):
+        p=ALL[i];L_,D_,tp_=(40.,24.,14.) if kind=='exp' else (24.,20.,4.);w0=9. if kind=='exp' else float(p.W);U_,V_=np.meshgrid(np.arange(-L_-tp_,L_+tp_+.1,2.),np.arange(w0-3,w0+D_+.1,2.));U_=U_.ravel();V_=V_.ravel();k_=V_<=w0+1+np.clip((L_+tp_-np.abs(U_))/tp_,0,1)*np.where(np.abs(U_)<=L_+.1,D_,5.);U_=U_[k_];V_=V_[k_];P.append(p.at(q0+U_,sd*V_));Y.append(p.h(q0+U_));Wd.append(np.full(len(U_),1.5))
 P=np.concatenate(P);Y=np.concatenate(Y);Wd=np.concatenate(Wd);TR=cKDTree(P);SL=1.15
 def field(x):
-    d,i=TR.query(x,k=10,distance_upper_bound=120);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)
+    d,i=TR.query(x,k=14,distance_upper_bound=120);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)
 def above(Q,c):
     """三角形のどこかが道の面より高いか（約 2 m おきに見る）"""
     L=np.linalg.norm(Q-np.roll(Q,1,1),axis=2).max(1);N=np.clip(np.ceil(L/2.2).astype(int),1,40);o=np.zeros(len(Q),bool)

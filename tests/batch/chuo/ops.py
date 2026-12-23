@@ -38,16 +38,18 @@ def cuts(p,a,b,avoid=(),mx=850):
         best=None
         for q in np.arange(max(r[-1]+200,t-900),min(b-150,t+900),10):
             if any(u-25<q<v+25 for u,v in avoid): continue
+            kq=p.k[(p.d>q-48)&(p.d<q+48)].max()
+            if kq>1/420: continue
             for w in(90,60,35):
                 m=(p.d>q-w)&(p.d<q+w)
-                if D[m].min()>-.4 and D2[m].max()<14: s=abs(q-t)+(90-w)*3+(0 if D[m].min()>3.6 else 40);best=min(best,(s,q)) if best else (s,q);break
+                if D[m].min()>-.4 and D2[m].max()<14: s=abs(q-t)+(90-w)*3+(250 if kq>1/1200 else 0)+(0 if D[m].min()>3.6 else 40);best=min(best,(s,q)) if best else (s,q);break
         if best is None: print('区切りなし',p.name,round(t));continue
         r.append(float(best[1]))
     return r+[b]
 # 駅の平らな床を広げる量、側線
 SD={}   # 名前: (路線, 側線の始まり, 終わり, 符号)
 A=P_.ST;B=W_.ST
-SD['甲府']=(P_,A['甲府'][1]+8,A['甲府'][1]+8+170,1);SD['長野']=(P_,A['長野'][0]-200,A['長野'][0]-18,1);SD['中津川']=(W_,B['中津川'][1]+8,B['中津川'][1]+175,1)
+SD['甲府']=(P_,A['甲府'][0]-188,A['甲府'][0]-18,1);SD['長野']=(P_,A['長野'][0]-200,A['長野'][0]-18,1);SD['中津川']=(W_,B['中津川'][1]+8,B['中津川'][1]+175,1)
 def wide(p):
     def f(q):
         l=r=0

@@ -186,6 +186,16 @@ def kyusu(l,r):   # 大きな急須の噴水
     l.cyl(0,cz,.4,6.6,7.1,C,8);l.beam((2.8,4.2,cz),(4.8,5.6,cz),.7,C);l.beam((0,4.6,cz-3),(0,5.4,cz-5.2),.55,C);[l.beam((4.8+k*.7,5.6-k*k*.42,cz),(5.5+k*.7,5.6-(k+1)**2*.42,cz),.2,(196,224,230)) for k in range(3)]
     for a in np.arange(8)*.785: tree(l,r,9.6*math.cos(a+.4),cz+9.6*math.sin(a+.4),.1,3.4) if abs(math.sin(a+.4)*9.6+0)<9 else None
     return 11.3,11.3,22.3
+def chochin(l,r):   # 小田原ちょうちん（駅前の大きなちょうちん）
+    l.box(-8,8,-1.4,.1,0,15,(178,172,162));cz=8;l.cyl(0,cz,4.4,.1,.6,STN,16,True);P=(236,214,164);D=(52,48,50)
+    for x in(-3.6,3.6): l.box(x-.3,x+.3,.6,13.2,cz-.3,cz+.3,(120,52,40))
+    l.box(-4.6,4.6,12.6,13.3,cz-.4,cz+.4,(120,52,40));l.cyl(0,cz,.09,11.6,12.6,D,5)
+    l.cyl(0,cz,1.75,10.9,11.6,D,16,True,bottom=True);l.cyl(0,cz,1.75,3.0,3.7,D,16,True,bottom=True)
+    for k in range(9): y=3.7+k*.8;l.cyl(0,cz,2.02,y,y+.4,P,16,False,r1=2.3);l.cyl(0,cz,2.3,y+.4,y+.8,(226,202,150),16,False,r1=2.02)
+    l.cyl(0,cz,2.0,3.7,10.9,P,10,True)
+    for k,c in enumerate('小田原'): l.text(c,0,9.7-k*2.35,cz-2.34,2.0,(40,34,34),'s')
+    for a in(-6.4,6.4): tree(l,r,a,11.5,.1,3.6)
+    return 8.3,8.3,15.3
 def fishmarket(l,r,name='魚市場'):
     l.box(-19,19,-1.4,.1,0,26,(160,158,152));l.box(-16,16,5.4,6.0,5,22,(96,142,176),True,'tbnsew');[l.box(x-.25,x+.25,.1,5.4,z-.25,z+.25,(212,212,206)) for x in(-15.5,-5,5,15.5) for z in(5.6,21.4)];l.box(-16,16,.1,5.4,18.5,21.8,(222,218,206))
     for x in range(-13,14,3):
@@ -326,7 +336,7 @@ LM={'東京':akarenga,'東京新幹線':rtower,'横浜':lambda l,r:tower1(l,r,82
 '沼津':lambda l,r:fishmarket(l,r,'沼津魚市場'),'静岡':teahouse,'静岡新幹線':kyusu,'浜松':lambda l,r:tower1(l,r,78,(190,176,160),'step'),'豊橋':tram,'名古屋':twin,'名古屋新幹線':lambda l,r:castle(l,r,True,4,1.05),'岐阜':ukai,'米原':loco,'京都':pagoda,'京都新幹線':senbon,'大阪':lambda l,r:castle(l,r,True,5,1.1,(64,60,58)),'新大阪':lookout,
 '新宿':lambda l,r:tower1(l,r,92,(190,198,206),'step'),'八王子':lambda l,r:arcade(l,r,'八王子いちょう通り',(196,150,40),5),'大月':lookout,'甲府':vineyard,'韮崎':vineyard,'上諏訪':onbashira,'塩尻':loco,'松本':lambda l,r:castle(l,r,False,5,1.05,(38,38,42)),'長野':zenkoji,'木曽福島':lambda l,r:ryokan(l,r,'木曽の宿',2),'中津川':lambda l,r:ryokan(l,r,'中山道の宿',2),'多治見':kyusu}
 LM2={'新宿':lambda l,r:tower1(l,r,70,(120,140,156),'heli'),'甲府':lambda l,r:castle(l,r,False,2,.8),'上諏訪':lambda l,r:onsen1(l,r,9),'長野':lambda l,r:arcade(l,r,'善光寺おもて通り',(150,66,48),5,(210,196,160)),'松本':lambda l,r:arcade(l,r,'なわて横丁',(60,60,66),4),'横浜':renga_soko,'大阪':lambda l,r:arcade(l,r,'天満ひがし商店街',(38,110,176),6),'東京':lambda l,r:office(l,r,16,26),'名古屋':lambda l,r:arcade(l,r,'大須みなみ通り',(48,138,88),5),'京都':lambda l,r:arcade(l,r,'錦みせ通り',(150,66,120),4,(232,196,96)),'熱海':lambda l,r:arcade(l,r,'熱海平和通り',(206,120,48),4),'静岡':lambda l,r:arcade(l,r,'呉服町',(60,120,70),4)}
-LM3={'新宿':[lambda l,r:tower1(l,r,80,(206,200,190),'step'),lambda l,r:tower1(l,r,64,(176,186,196),'step')],'上諏訪':[lambda l,r:onsen1(l,r,8,None,'ホテル'),lambda l,r:ryokan(l,r,'諏訪湖の湯')],'熱海':[lambda l,r:onsen1(l,r,12,None,'ホテル'),lambda l,r:onsen1(l,r,10),lambda l,r:onsen1(l,r,13,None,'観光'),lambda l,r:onsen1(l,r,9)],'伊東':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,10,None,'ホテル')],'伊豆熱川':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,9)],'伊豆稲取':[lambda l,r:onsen1(l,r,7)],'伊豆急下田':[lambda l,r:onsen1(l,r,6,None,'ホテル')]}
+LM3={'小田原':[chochin],'新宿':[lambda l,r:tower1(l,r,80,(206,200,190),'step'),lambda l,r:tower1(l,r,64,(176,186,196),'step')],'上諏訪':[lambda l,r:onsen1(l,r,8,None,'ホテル'),lambda l,r:ryokan(l,r,'諏訪湖の湯')],'熱海':[lambda l,r:onsen1(l,r,12,None,'ホテル'),lambda l,r:onsen1(l,r,10),lambda l,r:onsen1(l,r,13,None,'観光'),lambda l,r:onsen1(l,r,9)],'伊東':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,10,None,'ホテル')],'伊豆熱川':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,9)],'伊豆稲取':[lambda l,r:onsen1(l,r,7)],'伊豆急下田':[lambda l,r:onsen1(l,r,6,None,'ホテル')]}
 if __name__=='__main__':
     for n,f in list(LM.items())+[(k+'2',v) for k,v in LM2.items()]+[('道の駅',mich)]:
         l=L();b=f(l,np.random.default_rng(5));P=np.array(l.V.P);print(n,len(P),len(l.P.P),[round(float(x),1) for x in b],P.reshape(-1,3).min(0).round(1),P.reshape(-1,3).max(0).round(1))

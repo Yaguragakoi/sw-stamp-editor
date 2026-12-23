@@ -13,6 +13,8 @@ def bench(c,ez,y,bl,al,typ,ay=None):
 for n,c,ez,y in pickle.load(open('/home/claude/town/mich2.pkl','rb')): bench(c,ez,y+.08,(-.9,18.2),(-10.5,9.9),'car')
 for c,ez,y in pickle.load(open('/home/claude/town/rc.pkl','rb')): bench(c,ez,y+.08,(5.2,19.2),(-4.3,10.1),'car')
 for n,c,ez in pickle.load(open('/home/claude/town/marina.pkl','rb')): l=L();land.marina(l,rng,n);put(l,c,ez,0.);bench(c,ez,1.72,(-3,-1.5),(0,33),'boat',-3.)
+# 高速の SA・PA と一般道の駐車場（road/pa.py）
+for q in pickle.load(open('/home/claude/road/park.pkl','rb')): W.append((q['b'],q['by'],q['a'],q['ay'],np.asarray(q['ez'],float),'car'))
 E1=E_.at(E_.L)
 EDGE={}
 INS={};os.system('rm -rf '+OD);os.makedirs(OD+'/meshes/sw_town')

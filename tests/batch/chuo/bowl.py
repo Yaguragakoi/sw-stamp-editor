@@ -6,14 +6,12 @@ from scipy.interpolate import splprep,splev
 SW=[(138.055,36.060),(138.066,36.067),(138.082,36.069),(138.098,36.062),(138.111,36.050),(138.112,36.038),(138.098,36.030),(138.080,36.031),(138.066,36.038),(138.055,36.049)]
 def sm(P,n=160):
     P=np.r_[P,P[:1]];t,_=splprep(P.T,s=0,per=1);return np.array(splev(np.linspace(0,1,n,endpoint=False),t)).T
-P0=np.array([ll(*p) for p in SW]);CE=P0.mean(0);LK=Polygon(CE+(sm(P0)-CE)*1.18);shapely.prepare(LK);BD=LK.boundary;shapely.prepare(BD)
+P0=np.array([ll(*p) for p in SW]);CE=P0.mean(0);LK=Polygon(CE+(sm(P0)-CE)*.98);shapely.prepare(LK);BD=LK.boundary;shapely.prepare(BD)
 TY=31.
+LY=77.2   # 湖の底（この上に水の色の板を敷く）
 def bowl(p):
-    p=np.asarray(p,float);P=shapely.points(p);d=shapely.distance(BD,P);e=np.where(shapely.contains(LK,P),-d,d);a=np.degrees(np.arctan2(p[:,1]-CE[1],p[:,0]-CE[0]))
-    # 段の強さ：東南東(-50°)から北西(140°)まで
-    w=np.clip((a+75)/25,0,1)*np.clip((165-a)/25,0,1)
-    f=np.where(e<0,.9-np.minimum(3.9,-e/9),np.minimum(.9+e/9,.9+28/9)+np.maximum(0,e-28)/1.5);e1=28+(TY-4)*1.5;tw=94*w
-    g=np.where(e>e1,TY+np.where(e<e1+tw,0,(e-e1-tw)/1.35),f);return g,e
+    """もとの地形のまま、湖面だけ浅く凹ませる"""
+    p=np.asarray(p,float);P=shapely.points(p);d=shapely.distance(BD,P);e=np.where(shapely.contains(LK,P),-d,d);return np.where(e<0,LY,LY+e/2.4),e
 if __name__=='__main__':
     print(CE,LK.area,LK.bounds)
     d=np.load('H.npz');H=d['H'].copy();zz,xx=np.mgrid[850:1010,1630:1790];g,e=bowl(np.c_[xx.ravel()*10+5.,zz.ravel()*10+5.]);H[850:1010,1630:1790]=np.fmin(H[850:1010,1630:1790],g.reshape(zz.shape));np.save('H2.npy',H)

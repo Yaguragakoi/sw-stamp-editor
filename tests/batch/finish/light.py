@@ -58,6 +58,7 @@ if __name__=='__main__':
     tot=[0,0];G=collections.defaultdict(list)
     for f in glob.glob(O+'/meshes/sw_rails/*_tracks_*.mesh'): m=re.match(r'(.*_tracks_[0-9a-z]+)_(\d+)\.mesh$',os.path.basename(f));G[m[1]].append(int(m[2]))
     for g,ks in sorted(G.items()):
+        if f'{g}_' not in open(f"{O}/data/tiles/arid_{re.search(r'island_[0-9]+_[0-9]+',g)[0]}.xml").read(): continue   # もう使っていない線路
         ks=sorted(ks);T=[];C=[];dem.M=O+'/'
         for k in ks: t,c=dem.load(f'meshes/sw_rails/{g}_{k}.mesh');c=np.asarray(c);T.append(np.asarray(t,float));C.append((c[:,0] if c.ndim==3 else c)[:,:3].astype(np.uint8))
         T=np.concatenate(T);C=np.concatenate(C);A,D,nr,ns=light(T,C);tot[0]+=len(T);tot[1]+=len(A)

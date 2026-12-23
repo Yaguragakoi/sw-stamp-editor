@@ -27,7 +27,7 @@ def piers():
     import dem as _d   # 高架駅・橋の柱
     for ov in('out_stn','out_brg','out_riv'):
         for g_ in glob.glob(f'/home/claude/{ov}/meshes/sw_shin/*.mesh'):
-            m_=re.search(r'_(\d+)_(\d+)_\w+\.mesh',g_);o=np.array([(int(m_[1])-2)*1000+500,0,(int(m_[2])-3)*1000+500.]);_d.M=f'/home/claude/{ov}/';t,c=_d.load(g_.split(ov+'/')[1]);t=np.asarray(t,float);n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);v=np.abs(n[:,1])/(np.linalg.norm(n,axis=1)+1e-9);k=(v<.05)&(np.ptp(t[:,:,1],1)>2.2)&(np.hypot(np.ptp(t[:,:,0],1),np.ptp(t[:,:,2],1))<4.5);P.append(t[k].mean(1)+o)
+            m_=re.search(r'_(\d+)_(\d+)_\w+\.mesh',g_);o=np.array([(int(m_[1])-2)*1000+500,0,(int(m_[2])-3)*1000+500.]);_d.M=f'/home/claude/{ov}/';t,c=_d.load(g_.split(ov+'/')[1]);t=np.asarray(t,float);n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);v=np.abs(n[:,1])/(np.linalg.norm(n,axis=1)+1e-9);k=(v<.05)&(np.ptp(t[:,:,1],1)>2.2)&(np.hypot(np.ptp(t[:,:,0],1),np.ptp(t[:,:,2],1))<4.5);c_=t[k].mean(1)+o;c_=c_[t[k][:,:,1].min(1)<G(c_[:,[0,2]])+3.5] if k.any() else c_;P.append(c_)   # 上のほうのホームの柵・窓枠は数えない
     return np.concatenate(P)
 f='/home/claude/road/piers.npy';PR=np.load(f) if os.path.exists(f) else piers();np.save(f,PR);KPi=cKDTree(PR[:,[0,2]])
 sh=[SG.at(q,v)[:2] for z in SG.Z for q in(0,) for v in(0,)]
@@ -54,7 +54,7 @@ def PF(r,e,fix,lb):
     else: tprof(r,e,e+.05,fix,lb,*GR(r.name))
 def finalize(r):
     r.R=0
-    n1=int(92/4) if r.ic else 7 if r.join else 3
+    n1=int(102/4) if r.ic else 7 if r.join else 3
     l,R=smooth(r.l,3,n1,getattr(r,'Rm',None) or 22.);p=Path(l,r.name,r.W,r.kind);keep={k:getattr(r,k,None) for k in('y1','y0','ic','join','end','icq','join0','xi','dp','Rm','via')};r.__dict__.update(p.__dict__);r.__dict__.update(keep);nd_=dodge(r);r.R=R
     r.gap=[]
     if r.join:
@@ -75,7 +75,8 @@ def finalize(r):
             continue
         lb.append((a-4,b+4,y+10.2));print('  新幹線を上で越える',r.name,round(y,1),round(g,1))
     for q_,y_ in getattr(r,'via',None) or []: fix.append((q_-5,q_+5,y_));e[np.abs(r.d-q_)<9]=np.minimum(e[np.abs(r.d-q_)<9],y_)
-    if r.y0 is not None: fix.append((0,1.5,r.y0-.0));e[r.d<9]=np.minimum(e[r.d<9],r.y0)
+    fl=(8. if r.L>60 else 2.5) if not any(np.hypot(*(r.l[0]-(np.array(z['c'])+np.array(z['d'])*sg_*z['b']+np.array(z['o'])*27.2)))<4 for z in PZ.values() for sg_ in(1,-1)) else 1.5
+    if r.y0 is not None: fix.append((0,fl,r.y0-.0));e[r.d<9]=np.minimum(e[r.d<9],r.y0)
     if getattr(r,'y1',None) is not None: fix.append((r.L-1.5,r.L,r.y1));e[r.d>r.L-9]=np.minimum(e[r.d>r.L-9],r.y1)
     if r.join: o=r.join[0];yj=float(o.h(r.jq));fix.append((r.L-WL-1.5,r.L,yj-.03));e[r.d>r.L-14]=np.minimum(e[r.d>r.L-14],yj)
     if getattr(r,'join0',None): o=r.join0[0];yj=float(o.h(r.jq0));fix.append((0,WL+1.5,yj-.03));e[r.d<14]=np.minimum(e[r.d<14],yj)
