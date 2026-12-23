@@ -2,14 +2,22 @@
 import sys,json,glob,re;sys.path.insert(0,'/home/claude/shin')
 from sgen import *
 out=sys.argv[1];Q=[]
+import subprocess
+if os.environ.get('DUMPQ'): pass
 for z in Z:
-    PF=[(4.2,10.8),(-10.8,-4.2)] if z['n'] in('東京','新大阪') else [(9.2,14.95),(-14.95,-9.2)]
+    PF=[(4.2,10.8),(-10.8,-4.2)] if z['n'] in('東京','新大阪') or z.get('end') else [(9.2,14.95),(-14.95,-9.2)]
     for q in np.arange(z['a'],z['b']+.1,4):
         x,zz,_=at(q);t_=at(q+.5);u=np.array([t_[0]-x,t_[1]-zz]);u/=np.hypot(*u)
         for v in PF: Q.append([round(float(k),3) for k in(x,zz,u[0],u[1],*v)])
+if os.environ.get('DUMPQ'): json.dump(Q,open(os.environ['DUMPQ'],'w'));sys.exit()
+for k in('T','N'):
+    if os.path.exists(f'/home/claude/shin/sroute_{k}.pkl'): subprocess.run([sys.executable,__file__,out,'x'],env={**os.environ,'RT':k,'DUMPQ':f'/tmp/q_{k}.json'},check=True);Q+=json.load(open(f'/tmp/q_{k}.json'))
 import depot as DP
 for z in Z:   # 駅の付け根の高欄
     TR=tracks(z)
+    if z.get('br'):
+        for q in np.arange(z['br'][0],z['br'][1],3):   # 分岐の床の上には柱を立てない
+            x,zz,_=at(q);t_=at(q+.5);u=np.array([t_[0]-x,t_[1]-zz]);u/=np.hypot(*u);Q.append([round(float(k),3) for k in(x,zz,u[0],u[1],-9.,24.)])
     for q in np.arange(z['za'],z['zb'],3):
         if z['a']-5<q<z['b']+5: continue
         w=max([abs(f(q) if callable(f) else f) for _,u,v,f,_ in TR if u-1<=q<=v+1] or [2.5])+2.95

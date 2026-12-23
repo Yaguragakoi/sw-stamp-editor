@@ -14,7 +14,7 @@ F={os.path.basename(f):f for f in glob.glob(out+'/data/tiles/*.xml')};TOT=collec
 for n in sorted(F):
     s=open(F[n]).read()
     if 'swc_pole_' not in s: continue
-    I=re.findall(r'<mesh id="([^"]*)" file_name="(meshes/sw_(?:rails|shin|roads|front|coast|forest|port)/[^"]*\.mesh)"[^>]*>\s*<transform([^>]*)/>',s);A=[];B=[];lab=[]
+    I=re.findall(r'<mesh id="([^"]*)" file_name="(meshes/sw_(?:rails|shin|roads|front|coast|forest|port|town|hw)/[^"]*\.mesh)"[^>]*>\s*<transform([^>]*)/>',s);A=[];B=[];lab=[]
     for i,p,e in I:
         dem.M=out+'/' if os.path.exists(out+'/'+p) else '/home/claude/mod/';t,cc=dem.load(p);t=t.astype(float);t=t@xform(e)[:3,:3]+xform(e)[3,:3] if '"' in e else t;cc=(cc[:,0] if cc.ndim==3 else cc)[:,:3].astype(int)
         if 'sw_roads' in p: t=t[(np.abs(cc[:,0]-cc[:,2])<16)&(cc[:,1]<cc[:,0]+5)]

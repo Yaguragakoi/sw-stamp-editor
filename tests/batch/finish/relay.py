@@ -3,7 +3,49 @@ import sys,os,re,glob,json,subprocess,collections;sys.path[:0]=['/home/claude/yk
 import numpy as np,geo,scipy.sparse as sp;from scipy.sparse.linalg import spsolve,splu
 from quality import graph,chains;from dem import center
 out=sys.argv[1].rstrip('/');DRY='--dry' in sys.argv
-A,G=graph(out);R=chains(A,G);H=4.
+A,G=graph(out)
+if os.environ.get('XOV'):   # 折り返しの渡り線：xov.py が決めた所に足す。向きが逆の古いものは外す
+    x_=json.load(open('/home/claude/yk/xov.json'));A=list(A);nr=0
+    for a,b,m in x_['remove']:
+        k=min((c for c in chains(np.array(A),G) if 35<sum(np.hypot(*(A[j]-A[i])[[0,2]]) for i,j in zip(c[:-1],c[1:]))<75),key=lambda c:min(np.abs(A[c[0]]-a).sum()+np.abs(A[c[-1]]-b).sum(),np.abs(A[c[0]]-b).sum()+np.abs(A[c[-1]]-a).sum())+np.abs(A[c[len(c)//2]]-m).sum())
+        d_=min(np.abs(A[k[0]]-a).sum()+np.abs(A[k[-1]]-b).sum(),np.abs(A[k[0]]-b).sum()+np.abs(A[k[-1]]-a).sum())
+        if d_<4: nr+=1;[(G[i].discard(j),G[j].discard(i)) for i,j in zip(k[:-1],k[1:])]
+        else: print('外せない',a,d_)
+    def onto(p,t):   # 線路の上の点：近くの点、なければ区間を分けて新しい点
+        Q=np.array(A);c=[i for i in G if abs(Q[i,0]-p[0])<30 and abs(Q[i,2]-p[2])<30 and abs(Q[i,1]-p[1])<1.2];best=None
+        for i in c:
+            for j in G[i]:
+                if j<i and j in c: continue
+                d=(A[j]-A[i])[[0,2]];L2=d@d
+                if L2<1e-6 or abs(d@t)/np.sqrt(L2)<.97: continue
+                u=float(np.clip((np.array([p[0],p[2]])-A[i][[0,2]])@d/L2,0,1));e=np.hypot(*(A[i][[0,2]]+d*u-[p[0],p[2]]))
+                if best is None or e<best[0]: best=(e,i,j,u,np.sqrt(L2))
+        e,i,j,u,l=best;assert e<.6,(p,e)
+        if u*l<2.5: return i
+        if (1-u)*l<2.5: return j
+        n_=len(A);A.append(A[i]+(A[j]-A[i])*u);G[i].discard(j);G[j].discard(i);G[n_]={i,j};G[i].add(n_);G[j].add(n_);return n_
+    for x in x_['add']:
+        P=[np.array(q,float) for q in x['p']];t0=(P[1]-P[0])[[0,2]];t0/=np.hypot(*t0);t1=(P[-1]-P[-2])[[0,2]];t1/=np.hypot(*t1);a=onto(P[0],t0);b=onto(P[-1],t1);last=a
+        for q in P[1:-1]: n_=len(A);A.append(q);G[n_]=set();G[last].add(n_);G[n_].add(last);last=n_
+        G[last].add(b);G[b].add(last)
+    A=np.array(A);G={k:v for k,v in G.items() if v};print('渡り線：外した',nr,'足した',len(x_['add']))
+_A=list(A)
+for q in np.array([[19497.8,16.,13000.],[19502.2,16.,13000.]]):   # メインランドの橋まで、最後の数 m をつなぐ
+    e=[i for i in G if len(G[i])==1 and .5<np.abs(_A[i]-q).sum()<9 and abs(_A[i][0]-q[0])<.8] if min(np.abs(_A[i]-q).sum() for i in G)>.3 else []
+    if e: i=min(e,key=lambda i:np.abs(_A[i]-q).sum());n_=len(_A);_A.append(q);G[i].add(n_);G[n_]={i};print('橋の端までつないだ',np.round(_A[i],1))
+A=np.array(_A)
+R=chains(A,G);H=4.
+def undup(R):   # 同じ 2 つの分岐のあいだに、ほぼ同じ線路が二重にある所：片方を捨てる
+    K=collections.defaultdict(list);out_=[]
+    for c in R:
+        L_=np.hypot(*np.diff(A[c][:,[0,2]],axis=0).T).sum();k=tuple(sorted((c[0],c[-1])))
+        if L_<16 and c[0]!=c[-1]:
+            q=[x for x in K[k] if abs(np.hypot(*np.diff(A[x][:,[0,2]],axis=0).T).sum()-L_)<.6]
+            if q: print('二重の線路を外した',A[c[0]].round(1),round(L_,1));continue
+            K[k].append(c)
+        out_.append(c)
+    return out_
+R=undup(R)
 seen={k for c in R for k in c};rest=[k for k in G if k not in seen]
 if rest: print('輪になった線路の点',len(rest))
 # 1) 4 m おきに打ち直した未知数
@@ -32,7 +74,10 @@ for q in SEQ:
     for i in range(len(q)-3): rows.append(q[i:i+4])
 rows=np.array(rows);m=len(rows);D=sp.csr_matrix((np.tile([-1.,3,-3,1],m),(np.repeat(np.arange(m),4),rows.ravel())),shape=(m,n))
 def solve(lam,W): a=1/(2*np.pi*H/lam)**6;return splu((sp.diags(W)+a*D.T@D).tocsc())
-W=np.ones(n);S=solve(46.,W);Y=np.c_[S.solve(X[:,0]),X[:,1],S.solve(X[:,2])];S=solve(60.,W);Y[:,1]=S.solve(X[:,1])
+W=np.ones(n);PIN=np.array([[19497.8,16.,13000.],[19502.2,16.,13000.]])   # メインランドの橋の線路の端：動かさない
+_pi=[int(np.argmin(np.abs(X-q).sum(1))) for q in PIN];_pi=[i for i,q in zip(_pi,PIN) if np.abs(X[i]-q).sum()<1.2]
+for i,q in zip(_pi,PIN): X[i]=q
+W[_pi]=1e7;S=solve(46.,W);Y=np.c_[S.solve(W*X[:,0]),X[:,1],S.solve(W*X[:,2])];S=solve(60.,W);Y[:,1]=S.solve(W*X[:,1]);print('固定した点',len(_pi))
 for it in range(6):   # まだ急な所は、そのまわりだけ動ける幅を広げて解き直す
     K_=np.zeros(n)
     for q in SEQ:
@@ -42,7 +87,7 @@ for it in range(6):   # まだ急な所は、そのまわりだけ動ける幅�
     b=np.where(K_>1/52)[0]
     if not len(b): break
     from scipy.spatial import cKDTree
-    d_,_=cKDTree(X[b][:,[0,2]]).query(X[:,[0,2]]);W=np.minimum(W,np.where(d_<26,W*.25,W));S=solve(46.,W);Y[:,0]=S.solve(W*X[:,0]);Y[:,2]=S.solve(W*X[:,2])
+    d_,_=cKDTree(X[b][:,[0,2]]).query(X[:,[0,2]]);W=np.minimum(W,np.where(d_<26,W*.25,W));W[_pi]=1e7;S=solve(46.,W);Y[:,0]=S.solve(W*X[:,0]);Y[:,2]=S.solve(W*X[:,2])
 mv=np.hypot(*(Y-X)[:,[0,2]].T);print('点',n,'動いた量 中央',np.median(mv).round(3),'95%',np.quantile(mv,.95).round(2),'最大',mv.max().round(2),'高さ最大',np.abs(Y-X)[:,1].max().round(2))
 for k in np.argsort(-mv)[:400:40]: print('  ',X[k].round(),mv[k].round(2))
 # 3) 曲がりに合わせて点を選ぶ（1 区間の向きの変化 2.6 度、長さ 20 m まで）
@@ -56,7 +101,7 @@ def pick(c):
     return [c[i] for i in I]
 P2=[pick(c) for c in CH]
 # 検査
-bad=0;wm=0
+bad=0;wm=0;Y[_pi]=X[_pi]
 for c in P2:
     p=Y[c];d=np.diff(p,axis=0);L=np.hypot(d[:,0],d[:,2]);t=np.unwrap(np.arctan2(d[:,2],d[:,0]))
     if len(t)>1: k=np.abs(np.diff(t))/((L[1:]+L[:-1])/2);bad+=int((k>1/60).sum())
@@ -93,6 +138,7 @@ for c in P2:
             if i!=j: d['L'][i].add(j);d['L'][j].add(i)
         o=center(*t);d['lines'].append([[round(float(x[0][0]-o[0]),3),round(float(x[0][1]),3),round(float(x[0][2]-o[1]),3)] for x in q])
 # 5) メッシュ
+for f in glob.glob(out+'/meshes/sw_rails/*_tracks_rl_[0-9]*.*'): os.remove(f)   # 前に作った分を残さない
 os.makedirs('/tmp/rl',exist_ok=True);json.dump({f'{t[0]}_{t[1]}':d['lines'] for t,d in T.items()},open('/tmp/rl.json','w'));print(subprocess.run(['node','--max-old-space-size=5000','/home/claude/yk/relay.mjs','/tmp/rl.json','/tmp/rl'],capture_output=True,text=True).stdout[:160])
 F={os.path.basename(f):f for b in('/home/claude/mod',out) for f in glob.glob(b+'/data/tiles/*.xml')};n3=0
 for t in sorted(set(T)|{tuple(map(int,re.search(r'_(\d+)_(\d+)\.xml',f).groups())) for f in F if '<track ' in open(F[f],errors='replace').read()}):

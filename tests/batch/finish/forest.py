@@ -8,7 +8,7 @@ exec(src[:src.index('# ---- 灯台 ----')].replace('/home/claude/out2',BASE))
 exec(src[src.index('def raster('):src.index('HM={}')])
 import shore,base as shb;shore.OUT=BASE+'/'
 rng=np.random.default_rng(77);r=np.load('/home/claude/shin/rivers.npz');KA=cKDTree(r['A']);RW=r['W']
-SR=shb.rails(BASE+'/');RP=np.concatenate([S_[0]+(S_[1]-S_[0])*u for S_ in [(SR[:,0],SR[:,1])] for u in(0,.25,.5,.75,1)])[:,[0,2]];import sgen as _g;_dq=[_g.at(q,o)[:2] for q in np.arange(560,830,5) for o in range(-76,-28,7)]+[_g.at(q,o)[:2] for z in _g.Z for q in np.arange(z['a']-6,z['b']+7,5) for o in(-14,-7,0,7,14)];KR=cKDTree(np.concatenate([RP,np.array(_dq)]))
+SR=shb.rails(BASE+'/');RP=np.concatenate([S_[0]+(S_[1]-S_[0])*u for S_ in [(SR[:,0],SR[:,1])] for u in(0,.25,.5,.75,1)])[:,[0,2]];import sgen as _g;_dq=[_g.at(q,o)[:2] for q in np.arange(560,830,5) for o in range(-76,-28,7)]+_g.stpts();KR=cKDTree(np.concatenate([RP,np.array(_dq)]))
 G=rng.random((300,300))
 def noise(p,s):
     q=p/s;i=np.floor(q).astype(int);f=q-i;f=f*f*(3-2*f);g=lambda a,b:G[(i[:,0]+a)%300,(i[:,1]+b)%300]

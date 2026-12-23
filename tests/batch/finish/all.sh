@@ -1,4 +1,2 @@
-cd /home/claude/coast2; bash full2.sh > /tmp/full2.log 2>&1; tail -2 /tmp/full2.log
-cd ..; python3 town/markers.py /home/claude/out5; OUT=/home/claude/out5 /tmp/run.sh /tmp/map.json 2>&1 | tail -1; python3 road/mapline.py /home/claude/out5; python3 yk/final.py | cut -c1-200
-cd yk; for i in 0 1; do python3 ray.py /home/claude/out5 $i 'sw_\w+' 2>/dev/null; done | cut -c1-170; cd ../road; python3 drive.py /home/claude/out5 2>/dev/null | cut -c1-190 | grep -v "\[0.35\] 色 \[176\|段差"; cd ../town; python3 walk.py /home/claude/out5 2>/dev/null | tail -8 | cut -c1-160
-echo FIN
+cd /home/claude/yk && python3 build.py && rm -rf ../out ../out_iz && mkdir ../out ../out_iz && /tmp/run.sh /tmp/yk.json 2>&1 | grep 'fixBleed\|save\|err\|渡り'; OUT=/home/claude/out_iz /tmp/run.sh /tmp/iz.json 2>&1 | grep 'fixBleed\|save\|err\|main'; /tmp/run.sh /tmp/z.json 2>/dev/null| tail -1
+python3 check.py /home/claude/out 22000 22800 2600 3950; python3 check.py /home/claude/out_iz 18300 19950 800 3000

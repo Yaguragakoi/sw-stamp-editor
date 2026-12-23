@@ -2,7 +2,7 @@
 import sys;sys.path.insert(0,'/home/claude/shin')
 from sgen import *
 import geo,shore,os
-import depot as DP
+if not RT: import depot as DP
 OUT=sys.argv[1] if len(sys.argv)>1 else '/home/claude/out4'
 shore.OUT=OUT.rstrip('/')+'/'
 G={k:np.array(v).reshape(-1,3,2) for k,v in json.load(open('/home/claude/shin/glyph.json')).items()}
@@ -96,9 +96,9 @@ def DEPOT(b):
     X(712,E-6,V(1)-SP2+.55,V(1)-SP2-.55,-1,.7,(170,172,168))
     for q,v in((600.,V(0)+5.2),(690.,V(0)+5.2),(790.,V(0)+5.2)):
         X(q-.22,q+.22,v-.22,v+.22,-3,13,(150,156,162));X(q-1.6,q+1.6,v-.3,v+.3,13,13.6,(90,96,104));X(q-1.5,q+1.5,v-.32,v+.32,13.05,13.45,(252,250,236),False,faces='ns')
-SP2=DP.SP/2
+SP2=DP.SP/2 if not RT else 0
 def station(z):
-    n=z['n'];a,e=z['a'],z['b'];R=float(np.interp((a+e)/2,d,y));b=B(R);term=n in('東京','新大阪')
+    n=z['n'];a,e=z['a'],z['b'];R=float(np.interp((a+e)/2,d,y));b=B(R);EN_=n=='新大阪' or bool(z.get('end'));term=n=='東京' or EN_
     PF=[(4.2,10.8,'i'),(-10.8,-4.2,'i')] if term else [(9.2,14.4,'s'),(-14.4,-9.2,'s')]
     HW=15.4 if not term else 15.6;PT=1.1;ST=-.55;SB=-1.55
     # --- 高架下の駅舎の場所：一番平らな 44 m
@@ -112,32 +112,35 @@ def station(z):
     for v0,v1,k in PF:
         m=(v0+v1)/2 if k=='i' else (v0+v1)/2+(.5 if v0>0 else -.5);qs=(c0+c1)/2-run/2;stairs.append((qs,qs+run,m-1.25,m+1.25))
     # --- 床版と高欄
-    q0,q1=(z['za'] if n!='新大阪' else a-8),(z['zb'] if n!='東京' else e+8);qa,qb=max(q0,a-5),min(q1,e+5)
+    q0,q1=(z['za'] if not EN_ else a-8),(z['zb'] if n!='東京' else e+8);qa,qb=max(q0,a-5),min(q1,e+5)
     if term: qa,qb=(q0,e+6) if n=='東京' else (a-6,q1)
     holes_grid(b,qa,qb,-HW,HW,SB,ST,CON,stairs,top=(136,132,126))
     TR={k[0]:k for k in tracks(z)}
     def offs(q): return [abs(f(q) if callable(f) else f) for _,u,v,f,_ in TR.values() if u-1<=q<=v+1] or [2.5]
+    def side(q,s): return max([s*(f(q) if callable(f) else f) for _,u,v,f,_ in TR.values() if u-1<=q<=v+1] or [2.5])
     thr=[]
     if n=='東京': thr=[(qb,z['zb'])]
-    elif n=='新大阪': thr=[(z['za'],qa)]
+    elif EN_: thr=[(z['za'],qa)]
     else: thr=[(z['za'],qa),(qb,z['zb'])]
     for u,v in thr:
         N=max(1,math.ceil((v-u)/6));E_=np.linspace(u,v,N+1);W=[max(offs(q))+2.95 for q in E_]
         if n=='東京': E_=np.array(sorted(set(np.round(np.linspace(u,DP.QA,7),3))|set(np.round(np.linspace(DP.QA,v,10),3))));N=len(E_)-1;W=[max(offs(q))+2.95 for q in E_]
         for i in range(N):
             p,q=E_[i],E_[i+1];w0,w1=W[i],W[i+1];o0,o1=w0,w1
+            if z.get('br'): w0,w1,o0,o1=side(p,1)+2.95,side(q,1)+2.95,side(p,-1)+2.95,side(q,-1)+2.95
             if n=='東京' and q<=DP.QA+.01: o0,o1=2.95-DP.lead_v(p),2.95-DP.lead_v(q)
             for hit,(h,c,wn) in ((1,(ST,(136,132,126),(0,1,0))),(1,(SB,CON,(0,-1,0)))): b.quad([(p,h,-o0),(q,h,-o1),(q,h,w1),(p,h,w0)],c,wn,True)
             for s in(1,-1):
                 if s<0: w0,w1=o0,o1
                 b.quad([(p,SB,s*w0),(q,SB,s*w1),(q,.45,s*w1),(p,.45,s*w0)],CON,(0,0,s),True);b.quad([(p,ST,s*(w0-.22)),(q,ST,s*(w1-.22)),(q,.45,s*(w1-.22)),(p,.45,s*(w0-.22))],CON,(0,0,-s),True);b.quad([(p,.45,s*(w0-.22)),(q,.45,s*(w1-.22)),(q,.45,s*w1),(p,.45,s*w0)],TOPC,(0,1,0),True)
         for q,s in((u,-1),(v,1)):
-            w=max(offs(q))+2.95;b.quad([(q,SB,-w),(q,SB,w),(q,ST,w),(q,ST,-w)],CON,(s,0,0))
+            w=max(offs(q))+2.95;w_=w if not z.get('br') else side(q,-1)+2.95;w=w if not z.get('br') else side(q,1)+2.95;b.quad([(q,SB,-w_),(q,SB,w),(q,ST,w),(q,ST,-w_)],CON,(s,0,0))
     if term:
         for s in(1,-1): b.box(qa,qb,min(s*HW,s*(HW-.25)),max(s*HW,s*(HW-.25)),ST,.75,CON,faces='tnsew')
         qe=qa if n=='東京' else qb;s=1 if n=='東京' else -1
-        b.box(min(qe,qe+s*.4),max(qe,qe+s*.4),-HW,HW,ST,1.9,CON)
-        for t in(2.5,-2.5,12.5,-12.5): # 車止め
+        THRU=n=='東京' and os.path.exists('/home/claude/shin/sroute_T.pkl')   # 東京は通り抜け
+        for v0_,v1_ in(((-HW,-5.6),(5.6,HW)) if THRU else ((-HW,HW),)): b.box(min(qe,qe+s*.4),max(qe,qe+s*.4),v0_,v1_,ST,1.9,CON)
+        for t in((12.5,-12.5) if THRU else (2.5,-2.5,12.5,-12.5)): # 車止め
             g=qe+s*5.2;b.box(g-.35,g+.35,t-1.3,t+1.3,ST,1.0,(206,64,48));b.box(g-.37,g+.37,t-1.3,t+1.3,.45,.7,WH,False);b.beam((g-s*.3,.8,t-.9),(g-s*2.2,ST,t-.9),.22,DARK);b.beam((g-s*.3,.8,t+.9),(g-s*2.2,ST,t+.9),.22,DARK)
     if n=='東京':
         q=DP.QA;a_,b_=DP.lead_v(q)-2.95,-(max(offs(q))+2.95);b.quad([(q,SB,a_),(q,SB,b_),(q,ST,b_),(q,ST,a_)],CON,(1,0,0),True);DEPOT(b)
@@ -152,7 +155,12 @@ def station(z):
     pier(qb-4,HW,True)
     for u,v in thr:
         N=max(1,round((v-u)/17))
-        for i in range(N): q=u+(i+.5)*(v-u)/N;pier(q,max(offs(q))+2.95,False)
+        for i in range(N):
+            q=u+(i+.5)*(v-u)/N
+            if z.get('br') and abs(side(q,1)-side(q,-1))>.3:   # 分岐の広い床：左右で幅がちがう
+                wa,wb=side(q,-1)+2.95,side(q,1)+2.95;b.box(q-.8,q+.8,-wa+.5,wb-.5,SB-1.2,SB,CON2)
+                for v_ in(-wa+2.2,wb-2.2): gy=ht(*at(q,v_)[:2])-R;b.box(q-.75,q+.75,v_-.75,v_+.75,min(gy,0)-1.5,SB-1.2,CON2)
+            else: pier(q,max(offs(q))+2.95,False)
         if n=='東京': q=DP.QA-6;w=DP.lead_v(q);gy=ht(*at(q,w)[:2])-R;b.box(q-.7,q+.7,w-1.,w+1.,min(gy,0)-1.5,SB,CON2)
     # --- ホーム
     p0,p1=a,e
@@ -209,7 +217,7 @@ def station(z):
         for v,s in((sa,-1),(sb,1)):
             for hit,g in((True,0),): b.quad([(s0,F,v+s*.1),(s1,PT-.35,v+s*.1),(s1,PT+.1,v+s*.1),(s0,F+1.1,v+s*.1)],(204,206,204),(0,0,s),True);b.quad([(s0,F,v),(s1,PT-.35,v),(s1,PT+.1,v),(s0,F+1.1,v)],(204,206,204),(0,0,-s),True);b.quad([(s0,F+1.1,v),(s1,PT+.1,v),(s1,PT+.1,v+s*.1),(s0,F+1.1,v+s*.1)],(176,180,182),(0,1,0))
         # 駅名標・ベンチ・自販機
-        kana={'東京':'とうきょう','新横浜':'しんよこはま','静岡':'しずおか','小田原':'おだわら','名古屋':'なごや','京都':'きょうと','新大阪':'しんおおさか'}[n]
+        kana={'東京':'とうきょう','新横浜':'しんよこはま','静岡':'しずおか','小田原':'おだわら','大宮':'おおみや','小山':'おやま','宇都宮':'うつのみや','高崎':'たかさき','軽井沢':'かるいざわ','上田':'うえだ','長野':'ながの','名古屋':'なごや','京都':'きょうと','新大阪':'しんおおさか'}[n]
         busy=[(s0-2,s1+3)]+[(q-.35,q+.35) for q in U]
         def free(q,w): return not any(q+w>x and q-w<u_ for x,u_ in busy)
         for q in np.linspace(p0+18,p1-18,5):
@@ -265,7 +273,7 @@ def station(z):
     if n=='東京': LT+=[(at(q,v)[0],DP.YD+h,at(q,v)[1]) for q,v,h in((600,-31,12.6),(690,-31,12.6),(790,-31,12.6),(745,-55,6.6),(770,-55,6.6),(795,-55,6.6))]
     ex=[]
     for s in(1,-1):
-        x,zz,_=at(en,s*(X+.4));x2,z2,_=at(en,s*(X+1.4));t_=at(en+1,0);t0=at(en,0);ex.append(dict(name=n if n not in('東京','名古屋','京都','静岡','小田原') else n+'新幹線',tag='shin',kind='concourse',p=[x,R+F,zz],d=[t_[0]-t0[0],t_[1]-t0[1]],o=[x2-x,z2-zz]))
+        x,zz,_=at(en,s*(X+.4));x2,z2,_=at(en,s*(X+1.4));t_=at(en+1,0);t0=at(en,0);ex.append(dict(name=n if n not in('東京','名古屋','京都','静岡','小田原','大宮','小山','宇都宮','高崎','軽井沢','上田','長野') else n+'新幹線',tag='shin',kind='concourse',p=[x,R+F,zz],d=[t_[0]-t0[0],t_[1]-t0[1]],o=[x2-x,z2-zz]))
     print(n,'床',round(F+R,2),'地盤',round(gn,1),round(gx,1),'階高',round(H,2),'桁下',round(CE-F,2),'三角形',b.V.ntri(),b.P.ntri())
     AUD.append((n,b.O));return b,LT,ex
 AUD=[]
@@ -276,11 +284,26 @@ if __name__=='__main__':
         for i,S in enumerate((b.V,b.P)):
             for t,c in zip(S.P,S.C): SP.setdefault(tile((t[:,0].mean(),t[:,2].mean())),(geo.Soup(),geo.Soup(),[]))[i].P.append(t);SP[tile((t[:,0].mean(),t[:,2].mean()))][i].C.append(c)
         for l_ in LT: SP[tile((l_[0],l_[2]))][2].append(l_)
-    od='/home/claude/out_stn';os.system('rm -rf '+od);os.makedirs(od+'/meshes/sw_shin');INS={}
+    if RT=='T':   # 日光線の終点（日光）の車止め
+        NU=__import__('subprocess').run([sys.executable,'-c',"""
+import os,sys,io,contextlib,json,pickle;os.environ['HL']='/home/claude/chuo/H5.npy';sys.path[:0]=['/home/claude/chuo']
+with contextlib.redirect_stdout(io.StringIO()): from dp1 import *
+u=pickle.load(open('/home/claude/chuo/ns.pkl','rb'))['U'];q=u.L-3;print(json.dumps([[*u.at(q,v).tolist(),float(u.h(q)),*(u.at(q)-u.at(q-1)).tolist()] for v in(2.5,-2.5)]))"""],capture_output=True,text=True).stdout
+        for x,z_,y_,tx,tz in json.loads(NU.strip().splitlines()[-1]):
+            k=math.hypot(tx,tz);tx/=k;tz/=k;Q=SP.setdefault(tile((x,z_)),(geo.Soup(),geo.Soup(),[]))
+            for u0,u1,w,h0,h1,c,hit in((-.35,.35,1.3,-.5,1.0,(206,64,48),1),(-.37,.37,1.3,.45,.7,WH,0),(-2.4,-.35,.2,-.5,.5,DARK,1),(3.2,3.9,10.5,-2.,6.4,CON,1),(3.9,16.,10.5,-3.,3.95,(88,116,74),1)):
+                L=geo.Soup();geo.box(L,u0,u1,h0,h1,-w,w,c,'tnsew',None)
+                for t,cc in zip(L.P,L.C):
+                    p=np.array([(x+a_[0]*tx-a_[2]*tz,y_+a_[1],z_+a_[0]*tz+a_[2]*tx) for a_ in t]);Q[0].P.append(p);Q[0].C.append(cc)
+                    if hit: Q[1].P.append(p);Q[1].C.append(cc)
+    if RT=='N':   # メインランドの橋につながる最後の 4.5 m の床
+        o_=SP.setdefault(tile((19500,12990)),(geo.Soup(),geo.Soup(),[]))
+        for S_ in o_[:2]: geo.box(S_,19494.4,19505.6,14.3,15.42,12995.6,13000.,CON,'tbnsew',(136,132,126))
+    TG='s1' if not RT else 's'+RT.lower();od='/home/claude/out_stn'+RT;os.system('rm -rf '+od);os.makedirs(od+'/meshes/sw_shin');INS={}
     for (X_,Y_),(V,P,LT) in SP.items():
         o=center(X_,Y_);t=f'arid_island_{X_}_{Y_}'
         for S in(V,P): S.P=[p-[o[0],0,o[1]] for p in S.P]
-        fs=geo.write_meshes(V,f'{od}/meshes/sw_shin/{t}_s1') if V.P else [];ph=geo.write_phys(P,f'{od}/meshes/sw_shin/{t}_s1.phys') if P.P else False
-        INS[t]=dict(meshes=[f'\t\t<mesh id="sws_s1_{k}" file_name="meshes/sw_shin/{os.path.basename(f)}">\n\t\t\t<transform/>\n\t\t</mesh>' for k,f in enumerate(fs)],physics_meshes=[f'\t\t<physics_mesh id="sws_s1_ph" file_name="meshes/sw_shin/{t}_s1.phys">\n\t\t\t<transform/>\n\t\t</physics_mesh>'] if P.P else [],
-          lights_omni=[f'\t\t<light id="sws_lt{k}" radius="10" is_render_halo="true">\n\t\t\t<transform 30="{x-o[0]:.3f}" 31="{yy:.3f}" 32="{zz-o[1]:.3f}"/>\n\t\t\t<color x="7" y="6.8" z="6"/>\n\t\t</light>' for k,(x,yy,zz) in enumerate(LT)])
-    json.dump(INS,open(od+'/insert_stn.json','w'),ensure_ascii=False);json.dump(EX,open('/home/claude/shin/exits_shin.json','w'),ensure_ascii=False)
+        fs=geo.write_meshes(V,f'{od}/meshes/sw_shin/{t}_{TG}') if V.P else [];ph=geo.write_phys(P,f'{od}/meshes/sw_shin/{t}_{TG}.phys') if P.P else False
+        INS[t]=dict(meshes=[f'\t\t<mesh id="sws_{TG}_{k}" file_name="meshes/sw_shin/{os.path.basename(f)}">\n\t\t\t<transform/>\n\t\t</mesh>' for k,f in enumerate(fs)],physics_meshes=[f'\t\t<physics_mesh id="sws_{TG}_ph" file_name="meshes/sw_shin/{t}_{TG}.phys">\n\t\t\t<transform/>\n\t\t</physics_mesh>'] if P.P else [],
+          lights_omni=[f'\t\t<light id="sws_{TG}lt{k}" radius="10" is_render_halo="true">\n\t\t\t<transform 30="{x-o[0]:.3f}" 31="{yy:.3f}" 32="{zz-o[1]:.3f}"/>\n\t\t\t<color x="7" y="6.8" z="6"/>\n\t\t</light>' for k,(x,yy,zz) in enumerate(LT)])
+    json.dump(INS,open(od+'/insert_stn.json','w'),ensure_ascii=False);json.dump(EX,open(f'/home/claude/shin/exits_shin_{RT}.json','w'),ensure_ascii=False)

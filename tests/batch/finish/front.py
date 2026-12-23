@@ -9,7 +9,7 @@ exec(pre)   # よける物・部品
 ras=src[src.index('def raster('):src.index('HM={}')];exec(ras)
 sys.path.append('/home/claude/shin')
 import sgen as _g   # 高架駅の下は空けておく
-_q=[_g.at(q,o)[:2] for z in _g.Z for q in np.arange(z['a']-6,z['b']+7,5) for o in(-14,-7,0,7,14)]
+_q=_g.stpts()
 _dq=[_g.at(q,o)[:2] for q in np.arange(560,830,5) for o in range(-76,-28,7)];KR=cKDTree(np.concatenate([rp,np.array(_q),np.array(_dq)]))
 import shore;shore.OUT='/home/claude/out4/'
 HM={}
@@ -24,7 +24,7 @@ TW={k:{a:np.array(v).reshape(-1,3,3) if a!='C' else np.array(v,np.uint8).reshape
 SZ={k:(d['S'][:,:,0].min(),d['S'][:,:,0].max(),d['S'][:,:,2].min(),d['S'][:,:,2].max()) for k,d in TW.items()}
 E=json.load(open('exits.json'))+json.load(open('/home/claude/shin/exits_shin.json'));ST=collections.OrderedDict()
 for e in E: ST.setdefault(e['name'],[]).append(e)
-BIG={'新宿','新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'八王子','甲府','上諏訪','塩尻','松本','長野','中津川','多治見','静岡新幹線','小田原新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
+BIG={'新宿','大宮','大宮新幹線','宇都宮','新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'八王子','高崎','高崎新幹線','小山','小山新幹線','宇都宮新幹線','長野新幹線','熊谷','上田新幹線','日光','軽井沢新幹線','甲府','上諏訪','塩尻','松本','長野','中津川','多治見','静岡新幹線','小田原新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
 rail=lambda p:KR.query(p)[0]
 SOUP={}
 _US=collections.defaultdict(list)   # もう物を置いた所（6 m の升目）

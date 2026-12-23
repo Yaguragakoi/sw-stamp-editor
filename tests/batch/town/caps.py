@@ -5,7 +5,7 @@ ST=pickle.load(open('/home/claude/town/st.pkl','rb'));PZ=json.load(open('/home/c
 RP=np.concatenate([p.at(np.arange(0,p.L,1.),v) for p in [E]+RO+RM+[LO] for v in((-8,-4,0,4,8) if p.kind=='exp' else (-3.6,0,3.6))]);KR=cKDTree(RP)
 Z=np.concatenate([np.array([np.array(p['c'])+np.array(p['d'])*u+np.array(p['o'])*v for u in np.arange(-p['b'],p['b']+1,2.) for v in(22,25,28,31)]) for p in PZ]);KZ=cKDTree(Z)
 dn=lambda P:np.concatenate([a+(b-a)*np.linspace(0,1,max(2,int(np.hypot(*(b-a))/1.)+1))[:,None] for a,b in zip(P[:-1],P[1:])])
-D=[dn(np.asarray(p,float)) for _,p in ST];A=np.concatenate(D);I=np.concatenate([np.full(len(d),i) for i,d in enumerate(D)]);KA=cKDTree(A);S=collections.defaultdict(lambda:(geo.Soup(),geo.Soup()));cache={};n=0
+D=[dn(np.asarray(p,float)) for _,p in ST];A=np.concatenate(D);I=np.concatenate([np.full(len(d),i) for i,d in enumerate(D)]);KA=cKDTree(A);S=collections.defaultdict(lambda:(geo.Soup(),geo.Soup()));cache={};n=0;OP=pickle.load(open('/home/claude/town/open.pkl','rb'));KO=cKDTree(np.array(OP)) if len(OP) else None
 def tops(p,y0=None):
     k=(2+int(p[0]//1000),3+int(p[1]//1000))
     if k not in cache:
@@ -19,6 +19,7 @@ for j,(_,P_) in enumerate(ST):
         p=P_[e];t=p-P_[f];L=np.hypot(*t)
         if L<1e-6: continue
         t/=L;k=[q for q in KA.query_ball_point(p,4.6) if I[q]!=j]
+        if KO is not None and KO.query(p)[0]<.6: continue   # 道や地面へ、段差なしで抜けられる端
         if k or KR.query(p)[0]<3.2 or KZ.query(p)[0]<3.4: continue
         c=p-t*.45;y=tops(p-t*.8);nn=np.array([-t[1],t[0]])
         if y is None: continue

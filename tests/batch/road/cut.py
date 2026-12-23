@@ -20,7 +20,7 @@ for p in ALL:
     P.append(p.at(q[~t]));Y.append(p.h(q[~t]));Wd.append(wid(p,q[~t]))
 if os.path.exists('/home/claude/road/parksel.pkl'):   # 駐車場の敷地も平らに
     for i,q0,sd,kind,*_ in pickle.load(open('/home/claude/road/parksel.pkl','rb')):
-        p=ALL[i];L_,D_,tp_=(40.,24.,14.) if kind=='exp' else (24.,20.,4.);w0=9. if kind=='exp' else float(p.W);U_,V_=np.meshgrid(np.arange(-L_-tp_,L_+tp_+.1,2.),np.arange(w0-3,w0+D_+.1,2.));U_=U_.ravel();V_=V_.ravel();k_=V_<=w0+1+np.clip((L_+tp_-np.abs(U_))/tp_,0,1)*np.where(np.abs(U_)<=L_+.1,D_,5.);U_=U_[k_];V_=V_[k_];P.append(p.at(q0+U_,sd*V_));Y.append(p.h(q0+U_));Wd.append(np.full(len(U_),1.5))
+        p=ALL[i];w0=9. if kind[:3]=='exp' else float(p.W);from pageo import area as _ar;U_,V_=_ar(kind,w0,2.);U_=U_*sd;P.append(p.at(q0+U_,sd*V_));Y.append(p.h(q0+U_));Wd.append(np.full(len(U_),1.5))
 P=np.concatenate(P);Y=np.concatenate(Y);Wd=np.concatenate(Wd);TR=cKDTree(P);SL=1.15
 def field(x):
     d,i=TR.query(x,k=14,distance_upper_bound=120);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)
@@ -58,7 +58,7 @@ def boxcut(T,C,g,A,B,W,lo,hi,ext=.3):
     if k.all(): return T,C,g
     return (np.concatenate([T[k]]+([np.array(NT)] if NT else [])),np.concatenate([C[k]]+([np.array(NC)] if NC else [])),np.concatenate([g[k],np.ones(len(NT),bool)]))
 import sgen as SG
-KSS=cKDTree(SG.l);KRL=cKDTree(mid[:,[0,2]]);st=collections.Counter()
+KSS=cKDTree(SG.ALLL);KRL=cKDTree(mid[:,[0,2]]);st=collections.Counter()
 for X,Z_ in shore.tiles:
     c=np.array([(X-2)*1000+500.,(Z_-3)*1000+500.]);k0=(X-2,Z_-3)
     if not len(TR.query_ball_point(c,730)) and not any((k0[0]+i,k0[1]+j) in BX for i in(-1,0,1) for j in(-1,0,1)): continue

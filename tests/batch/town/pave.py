@@ -3,7 +3,7 @@ import sys,os,pickle,re,collections;sys.path[:0]=['/home/claude/yk','/home/claud
 import numpy as np,geo,shore
 from scipy.spatial import cKDTree
 O=sys.argv[1].rstrip('/')+'/';shore.OUT=O
-BIG={'新宿','新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'八王子','甲府','上諏訪','塩尻','松本','長野','中津川','多治見','静岡新幹線','小田原新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
+BIG={'新宿','大宮','大宮新幹線','宇都宮','新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'八王子','高崎','高崎新幹線','小山','小山新幹線','宇都宮新幹線','長野新幹線','熊谷','上田新幹線','甲府','上諏訪','塩尻','松本','長野','中津川','多治見','静岡新幹線','小田原新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
 ST=pickle.load(open('/home/claude/town/st.pkl','rb'));P=np.concatenate([p for _,p in ST]);W=np.concatenate([np.full(len(p),1. if n in BIG else .55 if n in MID else 0.) for n,p in ST]);K=cKDTree(P);n=0
 for X,Y in shore.tiles:
     c=np.array([(X-2)*1000+500.,(Y-3)*1000+500.])

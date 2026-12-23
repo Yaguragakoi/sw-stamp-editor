@@ -9,11 +9,11 @@ from scipy import ndimage as nd
 sys.argv=['x'];import solve as RS
 E_,IC,RO,RM,LO,AK=pickle.load(open('/home/claude/road/net.pkl','rb'))
 rng=np.random.default_rng(2024);r=rng
-RP=[];RY=[];
+RP=[];RY=[];RL=[];
 for p in [E_]+RO+RM+[LO]:
     q=np.arange(0,p.L,.9);W=9. if p.kind=='exp' else float(p.W)
-    for v in np.linspace(-W,W,int(2*W/.9)+1): RP.append(p.at(q,v));RY.append(p.h(q))
-RP=np.concatenate(RP);RY=np.concatenate(RY);KRD=cKDTree(RP)
+    for v in np.linspace(-W,W,int(2*W/.9)+1): RP.append(p.at(q,v));RY.append(p.h(q));RL.append(np.full(len(q),p.kind=='loc'))
+RP=np.concatenate(RP);RY=np.concatenate(RY);RL=np.concatenate(RL);OPN=[];EXT=collections.Counter();KRD=cKDTree(RP)
 LOC=np.concatenate([p.at(np.arange(0,p.L,1.5),np.full(len(np.arange(0,p.L,1.5)),v)) for p in RO for v in(-p.W,p.W)]);KLOC=cKDTree(LOC)
 FP=np.load('/home/claude/coast2/front_pts2.npy');KF=cKDTree(FP)          # 駅前（店・広場）の細かい点
 PADW=np.load('/home/claude/yk/padw.npy');rv=np.load('/home/claude/shin/rivers.npz');KRV=cKDTree(rv['A']);PLN=[]
@@ -109,9 +109,15 @@ def ribbon(pts,ys,hw,av,V,P):
             d_,k_=KRD.query((x,z))
             if d_<5 and abs(RY[k_]-y)<.9: w_=1-max(0,d_-.6)/4.4;y=y*(1-w_)+(RY[k_]-.012)*w_
         return (x,y+dy,z)
+    def sk(i,s):   # 路肩の下：地面まで届かせる
+        q=A(i,s*hw);
+        try: h_=float(ht((q[0]+nn[i][0]*s*.3,q[2]+nn[i][1]*s*.3))[0])
+        except Exception: h_=-99
+        return -max(.7,min(4.5,q[1]-h_+.35)) if h_>-90 else -.7
+    SKD={(i,s):sk(i,s) for i in I for s in(-1,1)}
     for i,j in zip(I[:-1],I[1:]):
         for S_ in(V,P): S_.quad(A(i,-hw),A(j,-hw),A(j,hw),A(i,hw),ASP,(0,1,0))
-        for s in(-1,1): V.quad(A(i,s*hw),A(j,s*hw),A(j,s*(hw+.25),-.7),A(i,s*(hw+.25),-.7),(150,148,140),(nn[i][0]*s,.2,nn[i][1]*s))
+        for s in(-1,1): V.quad(A(i,s*hw),A(j,s*hw),A(j,s*(hw+.25),SKD[j,s]),A(i,s*(hw+.25),SKD[i,s]),(150,148,140),(nn[i][0]*s,.2,nn[i][1]*s))
         if av:
             for s in(-1,1): V.quad(A(i,s*(hw-.35)-.07,.02),A(j,s*(hw-.35)-.07,.02),A(j,s*(hw-.35)+.07,.02),A(i,s*(hw-.35)+.07,.02),WHT,(0,1,0))
     if av:
@@ -211,6 +217,78 @@ def zone(name,z):
     if z<.45: return [sh2,K.machiya,K.house] if u<.45 else [K.machiya,K.house] if u<.7 else [K.house]
     return [K.shrine,K.house] if u<.06 else [lambda l,r_:K.house(l,r_,rng.random()<.5)] if u<.85 else None
 def nm(f,n): f.__name__=n;return f
+def _hg(P):
+    r=[]
+    for p in P:
+        try: r.append(float(ht(p)[0]))
+        except Exception: r.append(-99.)
+    return np.array(r)
+def reachout(SEG,F,T,a,b,name):
+    """行き止まりの端を、近くの道・広場・別の通りまで段差なしで伸ばす。届かなければ地面へなだらかに下ろす"""
+    D=[];new=[]
+    for i,(P_,y,hw,av) in enumerate(SEG):
+        d=np.r_[0,np.cumsum(np.hypot(*np.diff(P_,axis=0).T))];q=np.arange(0,d[-1]+.3,.5);D.append(np.c_[np.interp(q,d,P_[:,0]),np.interp(q,d,P_[:,1]),np.interp(q,d,y),np.full(len(q),hw),np.full(len(q),i)])
+    if not D: return new
+    D=np.concatenate(D);K=cKDTree(D[:,:2])
+    def fr(p): d_=p-F.c;return d_@F.d,d_@F.o
+    def inF(p):
+        if T is None: return False
+        u,v=fr(p);return abs(u)<b and 21.8<v<31.4
+    def street(p,me,extra=0.):
+        k=[j for j in K.query_ball_point(p,4.2) if D[j,4]!=me and np.hypot(*(D[j,:2]-p))<D[j,3]+extra];return min(k,key=lambda j:np.hypot(*(D[j,:2]-p))) if k else None
+    for i,(P_,y,hw,av) in enumerate(SEG):
+        for e,f in((0,1),(-1,-2)):
+            p0=P_[e];t=p0-P_[f];L=np.hypot(*t)
+            if L<1e-6: continue
+            t=t/L;y0=float(y[e]);d,k=KRD.query(p0)
+            if (d<1. and RL[k]) or inF(p0) or street(p0,i,.7) is not None: EXT['もともと']+=1;continue
+            best=None
+            for th in np.radians([0,14,-14,28,-28,42,-42,60,-60]):
+                P=[p0];g=[];hit=None
+                for n in range(1,31):
+                    h_=th*min(1,max(0,(n-2)/6));c_,s_=math.cos(h_),math.sin(h_);u=np.array([t[0]*c_-t[1]*s_,t[0]*s_+t[1]*c_]);p=P[-1]+u;P.append(p);d,k=KRD.query(p)
+                    if d<.55:
+                        if RL[k]: hit=('道',float(RY[k])-.03)
+                        break
+                    if inF(p): hit=('広場',T-.03);break
+                    j=street(p,i,-.25)
+                    if j is not None and n>1: hit=('通り',float(D[j,2])-.012);break
+                    nn=np.array([-u[1],u[0]]);W=np.array([p,p+nn*(hw+.3),p-nn*(hw+.3)]);h,dr,oc=look(W);kd=KRD.query(W)
+                    if (dr<8.4).any() or oc.any() or ((kd[0]<1.2)&~RL[kd[1]]).any(): break
+                    bad=np.isnan(h)
+                    if bad.any():
+                        near=(kd[0]<3.4)|np.array([inF(w_+ (F.o*k_)) for w_ in W for k_ in(0,)])|np.array([street(w_,i,2.) is not None for w_ in W])
+                        if (bad&~near).any(): break
+                if hit is None or len(P)<2: continue
+                P=np.array(P);n=len(P);yy=hit[1];dy=yy-y0
+                if abs(dy)/max(n-1,1)>.105 and abs(dy)>.12: continue
+                w=np.linspace(0,1,n);w=w*w*(3-2*w);Y=y0+dy*w;tt=np.gradient(P,axis=0);tt/=np.hypot(*tt.T)[:,None];nn=np.c_[-tt[:,1],tt[:,0]];G_=np.max([_hg(P+nn*v) for v in(-hw,0,hw)],axis=0);m=np.zeros(n,bool);m[1:-1]=KRD.query(P[1:-1])[0]>2.
+                Y2=np.where(m,np.maximum(Y,G_+.05),Y);s=np.abs(np.diff(Y2)/np.maximum(np.hypot(*np.diff(P,axis=0).T),.3))
+                if s.max()>.2 or (Y2-G_)[m].max(initial=0)>2.4: continue
+                sc=n+abs(math.degrees(th))*.12
+                if best is None or sc<best[0]: best=(sc,P,Y2,hit[0])
+            if best and best[3]=='道':   # 斜めに突き当たる角があかないように、路面の下へ少しもぐらせる
+                P,Y=best[1],best[2];u=P[-1]-P[-2];u/=np.hypot(*u)
+                for k_ in(1.,2.):
+                    q=P[-1]+u*1.;d,k=KRD.query(q)
+                    if d<.6 and RL[k]: P=np.r_[P,[q]];Y=np.r_[Y,float(RY[k])-.03]
+                best=(best[0],P,Y,best[3])
+            if best: new.append((best[1],best[2],hw,False));EXT[best[3]]+=1;OPN.append(p0);continue
+            # 届かない：地面へなだらかに下ろす
+            done=False
+            for n in(3,4,5,6,8,10,12):
+                P=np.array([p0+t*k for k in range(n+1)]);nn=np.array([-t[1],t[0]]);W=np.concatenate([P[1:]+nn*v for v in(-hw,0,hw)]);h,dr,oc=look(W)
+                if np.isnan(h).any() or (dr<8.4).any() or oc.any() or street(P[-1],i,1.) is not None: break
+                G_=np.max([_hg(P+nn*v) for v in(-hw,0,hw)],axis=0);g1=float(np.min([_hg(P[-1:]+nn*v)[0] for v in(-hw,0,hw)]));dy=g1-.04-y0
+                if abs(dy)/n>.17: continue
+                w=np.linspace(0,1,n+1);w=w*w*(3-2*w);Y=y0+dy*w;Y[1:-1]=np.maximum(Y[1:-1],G_[1:-1]+.03);
+                if np.abs(np.diff(Y)).max()>.34: continue
+                new.append((P,Y,hw,False));EXT['地面へ']+=1;OPN.append(p0);OPN.append(P[-1]);done=True;break
+            if not done:
+                q=_hg([p0+t*1.2]);
+                if abs(q[0]-y0)<.3: OPN.append(p0);EXT['そのまま']+=1   # 地面と同じ高さ：囲わない
+                else: EXT['車止め']+=1
+    return new
 def city(name,F,R,PZ):
     """F：Site（原点・向き）、PZ：駅前広場の辞書か None"""
     big=name in BIG;st=[];a=24 if big else 19;b=(46 if big else 34) if PZ else 0;du,dv=54.,43.;v00=27.2 if PZ else 9.;T=PZ['T'] if PZ else None
@@ -270,7 +348,7 @@ def city(name,F,R,PZ):
             p=l['P'][end];q=l[pt];t=(q-p)/max(1e-6,np.hypot(*(q-p)))
             if l['e'][e]=='F': yy=T-.03;reach=next((k for k in np.arange(0,5,.25) if (lambda w:21.8<w[1]<31.4 and abs(w[0])<b)(((p+t*k-F.c)@F.d,(p+t*k-F.c)@F.o))),None)
             else: dd,kk=KRD.query(p);yy=float(RY[kk])-.03;reach=next((k for k in np.arange(0,7,.25) if KRD.query(p+t*k)[0]<.55),None)
-            if reach is None or abs(yy-l['y'][end])>1.3: continue
+            if reach is None or abs(yy-l['y'][end])>1.3 or (l['e'][e]=='R' and not RL[kk]): continue
             m=min(len(l['y']),7);w=np.linspace(1,0,m)**1.3;dy=yy-l['y'][end]
             if end==0: l['y'][:m]+=dy*w;l['P']=np.r_[[p+t*reach],l['P']];l['y']=np.r_[yy,l['y']];l['s0']-=reach
             else: l['y'][-m:]+=dy*w[::-1];l['P']=np.r_[l['P'],[p+t*reach]];l['y']=np.r_[l['y'],yy];l['s1']+=reach
@@ -294,6 +372,21 @@ def city(name,F,R,PZ):
             if i: yy[0]=X[i-1][2]
             if i<len(X): yy[-1]=X[i][2]
             SEG.append((PP,yy,m['hw'],m['hw']>3))
+    SEG+=reachout(SEG,F,T,a,b,name)
+    # 道や広場まで車で行ける通りだけ残す（どこにもつながらない島の道は作らない）
+    if SEG:
+        dn_=[(lambda d,P_:np.c_[np.interp(np.arange(0,d[-1]+.5,1.),d,P_[:,0]),np.interp(np.arange(0,d[-1]+.5,1.),d,P_[:,1])])(np.r_[0,np.cumsum(np.hypot(*np.diff(P_,axis=0).T))],P_) for P_,_,_,_ in SEG];ii=np.concatenate([np.full(len(d),i) for i,d in enumerate(dn_)]);KS_=cKDTree(np.concatenate(dn_));ad=collections.defaultdict(set);root=set()
+        for i,(P_,y_,hw_,_) in enumerate(SEG):
+            for e_ in(0,-1):
+                p=P_[e_];d_,k_=KRD.query(p);u_,v_=(p-F.c)@F.d,(p-F.c)@F.o
+                if (d_<1.2 and RL[k_] and abs(RY[k_]-y_[e_])<.6) or (T is not None and abs(u_)<b+1 and 20.5<v_<32.5): root.add(i)
+                for j in KS_.query_ball_point(p,4.4):
+                    if ii[j]!=i: ad[i].add(int(ii[j]));ad[int(ii[j])].add(i)
+        ok_=set(root);Q_=list(root)
+        while Q_:
+            for j in ad[Q_.pop()]:
+                if j not in ok_: ok_.add(j);Q_.append(j)
+        EXT['島を外した']+=len(SEG)-len(ok_);SEG=[g_ for i,g_ in enumerate(SEG) if i in ok_]
     L_=0
     for P_,y,hw,av in SEG:
         d=np.r_[0,np.cumsum(np.hypot(*np.diff(P_,axis=0).T))];L_+=d[-1];t=profile(P_);nn=np.c_[-t[:,1],t[:,0]]
@@ -468,7 +561,7 @@ def country():
             if z and z[0]<60: put(plinth(l,b,z[2]),q,ez,z[0]);ex=np.array([ez[1],-ez[0]]);use(foot(q,ez,b));cnt['集落の家']+=1
 country()
 print(dict(cnt))
-pickle.dump(STP,open('/home/claude/town/st.pkl','wb'));pickle.dump(RC_,open('/home/claude/town/rc.pkl','wb'));np.save('/home/claude/town/pts.npy',np.concatenate(ALLP));pickle.dump(MARK,open('/home/claude/town/mark.pkl','wb'))
+print('通りの端',dict(EXT));pickle.dump(OPN,open('/home/claude/town/open.pkl','wb'));pickle.dump(STP,open('/home/claude/town/st.pkl','wb'));pickle.dump(RC_,open('/home/claude/town/rc.pkl','wb'));np.save('/home/claude/town/pts.npy',np.concatenate(ALLP));pickle.dump(MARK,open('/home/claude/town/mark.pkl','wb'))
 INS={};os.system('rm -rf '+OD);os.makedirs(OD+'/meshes/sw_town');tot=[]
 for (X,Y),(V,P,LT) in V_.items():
     if (X,Y) not in shore.tiles or not V.P: print('タイルなし',X,Y,len(V.P));continue

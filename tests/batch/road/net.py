@@ -15,12 +15,12 @@ dr_,ir=KA.query(C,distance_upper_bound=120);RIV=(dr_<np.r_[rv['W'],0][np.minimum
 NA=np.isnan(H);h=np.where(NA,-20,H);SEA=(h<.8)&~RIV&~NA
 gy,gx=np.gradient(nd.gaussian_filter(h,1),10);SL=np.hypot(gx,gy)
 S=rails(os.environ.get('OUT4','/home/claude/out4/'));mid=np.concatenate([S[:,0]*(1-u)+S[:,1]*u for u in np.linspace(0,1,7)])
-ds,js=cKDTree(SG.l).query(mid[:,[0,2]]);SHIN=(ds<17)&(np.abs(mid[:,1]-SG.y[js])<1.5)
-KC=cKDTree(mid[~SHIN][:,[0,2]]);KSn=cKDTree(SG.l)
+ds,js=cKDTree(SG.ALLL).query(mid[:,[0,2]]);SHIN=(ds<17)&(np.abs(mid[:,1]-SG.ALLY[js])<1.5)
+KC=cKDTree(mid[~SHIN][:,[0,2]]);KSn=cKDTree(SG.ALLL)
 def dist(K,r):
     d,i=K.query(C,distance_upper_bound=r);return np.minimum(d,r).reshape(NZ,NX),i.reshape(NZ,NX)
 DC,_=dist(KC,40);DS,IS=dist(KSn,40)
-SGH=np.r_[SG.y-SG.g,0][np.minimum(IS,len(SG.y))]   # 新幹線のレール − 地面
+SGH=np.r_[SG.ALLY-SG.ALLG,0][np.minimum(IS,len(SG.ALLY))]   # 新幹線のレール − 地面
 BL=np.zeros((NZ,NX),bool)
 def fill(P,r=0):
     P=np.array(P)
@@ -28,7 +28,7 @@ def fill(P,r=0):
 PZ={p['name']:p for p in json.load(open('/home/claude/road/plaza.json'))}
 for p in PZ.values():
     c,d,o=map(np.array,(p['c'],p['d'],p['o']));a=26 if p['b']==46 else 21;fill([c+d*u+o*v for u in np.arange(-a,a+1,4) for v in np.arange(-10,24,4)]);fill([c+d*u+o*v for u in np.arange(-p['b'],p['b']+1,4) for v in np.arange(21,33,4)])
-for z in SG.Z: fill([SG.at(q,v)[:2] for q in np.arange(z['a']-10,z['b']+11,5) for v in range(-20,21,5)]);fill([SG.at(q,v)[:2] for q in np.arange(z['za'],z['zb'],5) for v in range(-10,11,5)])
+fill(SG.stpts(5,range(-20,21,5),('a','b'),(10,11)));fill(SG.stpts(5,range(-10,11,5),('za','zb'),(0,0)))
 fill([SG.at(q,v)[:2] for q in np.arange(400,830,6) for v in range(-76,-22,6)])
 # 港・空港・ホーム
 import shore,dem

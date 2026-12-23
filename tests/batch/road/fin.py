@@ -25,7 +25,7 @@ def piers():
             k=(v<.05)&(np.ptp(t[:,:,1],1)>2.2)&(np.abs(c[:,0]-c[:,2])<16)&(np.hypot(np.ptp(t[:,:,0],1),np.ptp(t[:,:,2],1))<4.5);P.append(t[k].mean(1)+o)
     P=[np.concatenate(P)];P=[P[0][P[0][:,1]>G(P[0][:,[0,2]])-2.5]]   # トンネルの内張りは橋脚ではない
     import dem as _d   # 高架駅・橋の柱
-    for ov in('out_stn','out_brg','out_riv'):
+    for ov in('out_stn','out_stnT','out_stnN','out_brg','out_riv'):
         for g_ in glob.glob(f'/home/claude/{ov}/meshes/sw_shin/*.mesh'):
             m_=re.search(r'_(\d+)_(\d+)_\w+\.mesh',g_);o=np.array([(int(m_[1])-2)*1000+500,0,(int(m_[2])-3)*1000+500.]);_d.M=f'/home/claude/{ov}/';t,c=_d.load(g_.split(ov+'/')[1]);t=np.asarray(t,float);n=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0]);v=np.abs(n[:,1])/(np.linalg.norm(n,axis=1)+1e-9);k=(v<.05)&(np.ptp(t[:,:,1],1)>2.2)&(np.hypot(np.ptp(t[:,:,0],1),np.ptp(t[:,:,2],1))<4.5);c_=t[k].mean(1)+o;c_=c_[t[k][:,:,1].min(1)<G(c_[:,[0,2]])+3.5] if k.any() else c_;P.append(c_)   # 上のほうのホームの柵・窓枠は数えない
     return np.concatenate(P)

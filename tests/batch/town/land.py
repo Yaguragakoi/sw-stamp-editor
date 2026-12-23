@@ -332,11 +332,61 @@ def vineyard(l,r):   # 甲州：ぶどう棚と醸造所
     l.box(-9,5,.1,4.4,4,10.5,(226,214,190));gable(l,-9,5,4,10.5,4.4,2.6,(150,76,58),(226,214,190));win(l,r,'s',-8.4,-1,.9,3.2,4,4,None,.7);l.pane('s',.4,3.6,.2,3.4,3.95,(110,72,50));l.text('ワイン',-4.8,3.8,3.9,.7,(130,40,60),'s')
     for x,z in((8,6),(10.4,6),(9.2,8)): l.beam((x,1.,z),(x+1.9,1.,z),1.5,(150,104,66),True)
     return 20.3,20.3,34.3
+def daruma(l,r):   # 高崎：大きなだるまと小さなだるまの棚
+    l.box(-11,11,-1.4,.1,0,22,(176,170,156))
+    def one_(x,z,y,R,hit):
+        P=[(0.,.62),(.18,.88),(.5,1.),(.85,.98),(1.15,.86),(1.45,.62),(1.62,.34),(1.7,.02)]
+        for (h0,r0),(h1,r1) in zip(P[:-1],P[1:]): l.cyl(x,z,R*r0,y+h0*R,y+h1*R,(204,44,36) if h0<1.4 else (214,60,48),12,hit,r1=R*r1)
+        f=z-R*.93;l.box(x-R*.55,x+R*.55,y+R*.72,y+R*1.28,f-.02,f+R*.3,(240,226,200),False,'snewtb')
+        for s in(-1,1): l.box(x+s*R*.27-R*.17,x+s*R*.27+R*.17,y+R*.86,y+R*1.12,f-.06,f,(250,250,248),False,'snewtb');l.box(x+s*R*.27-R*.07,x+s*R*.27+R*.07,y+R*.92,y+R*1.06,f-.1,f-.05,(24,24,26),False,'snewtb');l.box(x+s*R*.3-R*.24,x+s*R*.3+R*.24,y+R*1.16,y+R*1.25,f-.08,f,(34,32,34),False,'snewtb')
+        l.box(x-R*.18,x+R*.18,y+R*.74,y+R*.8,f-.06,f,(180,40,40),False,'snewtb')
+        for s in(-1,1): l.box(x+s*R*.46-R*.05,x+s*R*.46+R*.05,y+R*.2,y+R*.62,f+R*.02,f+R*.2,(226,184,72),False,'snewtb')
+    l.box(-5,5,.1,1.3,9,19,STN);one_(0,14,1.3,4.6,True)
+    for i,x in enumerate((-9,-6.6,6.6,9)): l.box(x-.9,x+.9,.1,.7,3.6,5.4,(150,110,72));one_(x,4.6,.7,.8,False)
+    l.text('高崎だるま',0,.8,8.93,.8,WHT,'s')
+    return 11.3,11.3,22.3
+def yomei(l,r):   # 日光：杉並木・朱塗りの橋・白と金の門
+    l.box(-17,17,-1.4,.1,0,52,(150,150,122));l.box(-2.6,2.6,.1,.17,0,30,(190,184,168),False);RD_=(196,54,40);GD=(214,172,72)
+    l.box(-17,17,.1,.14,7,11,(74,120,150),False)   # 流れ
+    for i in range(8):   # 反り橋
+        a,b=5.6+i*.85,5.6+(i+1)*.85;h=lambda z:.18+.95*max(0,1-((z-9)/3.4)**2)
+        l.quad((-2.2,h(a),a),(2.2,h(a),a),(2.2,h(b),b),(-2.2,h(b),b),(176,70,52),(0,1,0),True)
+        for x in(-2.2,2.2): l.beam((x,h(a)+.95,a),(x,h(b)+.95,b),.16,RD_);l.beam((x,h(a)-.2,a),(x,h(b)-.2,b),.3,RD_)
+    for z in(5.8,7.4,9.,10.6,12.2): h_=.18+.95*max(0,1-((z-9)/3.4)**2);[l.box(x-.11,x+.11,h_-.1,h_+1.2,z-.11,z+.11,RD_,False,'nsewt') for x in(-2.2,2.2)]
+    torii(l,0,16.5,1.2,c=(150,146,138))
+    for k in range(6): l.box(-5,5,.1,.35+k*.25,20+k*.5,26,STN)
+    l.box(-13,13,.1,1.6,24,50,STN)
+    for x in(-4.4,-1.8,1.8,4.4):
+        for z in(26.,30.): l.cyl(x,z,.3,1.6,6.,(240,238,230),8,True)
+    l.box(-5.2,5.2,6.,7.2,25.4,30.6,GD);l.box(-4.8,4.8,7.2,9.6,25.8,30.2,(240,238,230));l.box(-5.3,5.3,8.1,8.5,25.3,30.7,GD,False)
+    for x in np.arange(-4.4,4.5,1.1): l.box(x-.2,x+.2,7.3,8.,25.7,25.82,(40,110,120),False,'snew');l.box(x-.2,x+.2,6.3,6.8,25.3,25.42,RD_,False,'snew')
+    hip(l,-6.2,6.2,24.4,31.6,9.6,3.6,(70,74,78),2.2);l.box(-3.4,3.4,12.9,13.3,27.7,28.3,GD,False)
+    for s in(-1,1): l.box(min(s*5.4,s*12.6),max(s*5.4,s*12.6),1.6,4.4,27.4,28.4,RD_);l.box(min(s*5.4,s*12.8),max(s*5.4,s*12.8),4.4,4.9,26.9,28.9,(70,74,78),False,'tbnsew')
+    l.box(-7,7,1.6,2.6,36,47,STN);l.box(-6,6,2.6,6.6,37,46,(196,54,40));l.pane('s',-5.2,5.2,2.8,5.6,36.95,(226,190,96));hip(l,-6.6,6.6,36,47,6.6,4.2,(60,96,92),2.)
+    for x,z in((-14.5,3),(14.5,3),(-14,14),(14,14),(-15,20),(15,20),(-15,33),(15,33),(-14.6,41),(14.6,41),(-10,48),(10,48.5)): pinecone(l,r,x,z,.1,r.uniform(13,19))
+    return 17.3,17.3,52.3
+def gyoza(l,r):   # 宇都宮：大皿の餃子のモニュメントと餃子横丁
+    l.box(-13,13,-1.4,.1,0,28,(180,174,160));l.cyl(0,8,4.6,.1,.7,STN,16,True);l.cyl(0,8,3.4,.7,1.0,(236,238,240),16,True,r1=4.4);l.cyl(0,8,4.4,1.0,1.06,(40,90,160),16,False)
+    for i,x in enumerate((-2.4,-1.2,0,1.2,2.4)):
+        n=7;Z_=np.linspace(5.6,10.4,n)
+        for a,b in zip(Z_[:-1],Z_[1:]):
+            H=lambda z:1.06+1.25*math.sqrt(max(0,1-((z-8)/2.45)**2));W_=lambda z:.56*math.sqrt(max(.04,1-((z-8)/2.5)**2))
+            for s in(-1,1): l.quad((x+s*W_(a),1.06,a),(x+s*W_(b),1.06,b),(x+.1,H(b),b),(x+.1,H(a),a),(238,214,160) if s>0 else (222,186,120),(s,.6,0),True)
+    l.text('ぎょうざの街',0,.42,3.3,.42,(200,60,40),'s')
+    for i in range(4):
+        x0=-12.4+i*6.3;c=[(214,72,48),(232,170,56),(60,130,90),(200,96,120)][i];l.box(x0,x0+5.8,.1,4.2,17,26,(228,220,200),top=(150,146,140));l.box(x0-.1,x0+5.9,3.3,4.6,16.8,17.1,c);l.text(['餃子','ぎょうざ','焼餃子','水餃子'][i],x0+2.9,3.95,16.76,.75,WHT,'s');l.pane('s',x0+.5,x0+5.3,.3,2.8,16.95,(250,230,180));l.quad((x0,3.2,16.95),(x0+5.8,3.2,16.95),(x0+5.8,2.7,15.6),(x0,2.7,15.6),c,(0,1,-.4),False)
+        for u in(1.2,4.6): l.cyl(x0+u,16.2,.22,1.9,2.5,(220,60,44),8,False)
+    return 13.3,13.3,28.3
+def ichigo(l,r):   # 鹿沼：いちごのハウス
+    l.box(-13.4,13.4,-1.4,.05,0,24,(150,152,120));greenhouse(l,r,4);l.box(-3,3,1.6,2.9,.3,.5,(220,60,70),False);l.text('いちご狩り',0,2.25,.24,.8,WHT,'s');[l.box(x-.1,x+.1,.05,1.6,.3,.5,DW) for x in(-2.6,2.6)];return 13.6,13.6,24.3
 LM={'東京':akarenga,'東京新幹線':rtower,'横浜':lambda l,r:tower1(l,r,82,(204,206,204),'heli'),'新横浜':arena,'大船':lambda l,r:arcade(l,r,'大船なかよし市場',(206,64,48),5),'鎌倉':dankazura,'逗子':surf,'横須賀':navy,'久里浜':ferry,'小田原':lambda l,r:castle(l,r,False,3,.95),'熱海':lambda l,r:onsen1(l,r,15),'網代':himono,'伊東':lambda l,r:ryokan(l,r,'いとう温泉'),'伊豆高原':chapel,'伊豆熱川':yagura,'伊豆稲取':tsurushi,'河津':sakura,'伊豆急下田':kurofune,
 '沼津':lambda l,r:fishmarket(l,r,'沼津魚市場'),'静岡':teahouse,'静岡新幹線':kyusu,'浜松':lambda l,r:tower1(l,r,78,(190,176,160),'step'),'豊橋':tram,'名古屋':twin,'名古屋新幹線':lambda l,r:castle(l,r,True,4,1.05),'岐阜':ukai,'米原':loco,'京都':pagoda,'京都新幹線':senbon,'大阪':lambda l,r:castle(l,r,True,5,1.1,(64,60,58)),'新大阪':lookout,
 '新宿':lambda l,r:tower1(l,r,92,(190,198,206),'step'),'八王子':lambda l,r:arcade(l,r,'八王子いちょう通り',(196,150,40),5),'大月':lookout,'甲府':vineyard,'韮崎':vineyard,'上諏訪':onbashira,'塩尻':loco,'松本':lambda l,r:castle(l,r,False,5,1.05,(38,38,42)),'長野':zenkoji,'木曽福島':lambda l,r:ryokan(l,r,'木曽の宿',2),'中津川':lambda l,r:ryokan(l,r,'中山道の宿',2),'多治見':kyusu}
 LM2={'新宿':lambda l,r:tower1(l,r,70,(120,140,156),'heli'),'甲府':lambda l,r:castle(l,r,False,2,.8),'上諏訪':lambda l,r:onsen1(l,r,9),'長野':lambda l,r:arcade(l,r,'善光寺おもて通り',(150,66,48),5,(210,196,160)),'松本':lambda l,r:arcade(l,r,'なわて横丁',(60,60,66),4),'横浜':renga_soko,'大阪':lambda l,r:arcade(l,r,'天満ひがし商店街',(38,110,176),6),'東京':lambda l,r:office(l,r,16,26),'名古屋':lambda l,r:arcade(l,r,'大須みなみ通り',(48,138,88),5),'京都':lambda l,r:arcade(l,r,'錦みせ通り',(150,66,120),4,(232,196,96)),'熱海':lambda l,r:arcade(l,r,'熱海平和通り',(206,120,48),4),'静岡':lambda l,r:arcade(l,r,'呉服町',(60,120,70),4)}
 LM3={'小田原':[chochin],'新宿':[lambda l,r:tower1(l,r,80,(206,200,190),'step'),lambda l,r:tower1(l,r,64,(176,186,196),'step')],'上諏訪':[lambda l,r:onsen1(l,r,8,None,'ホテル'),lambda l,r:ryokan(l,r,'諏訪湖の湯')],'熱海':[lambda l,r:onsen1(l,r,12,None,'ホテル'),lambda l,r:onsen1(l,r,10),lambda l,r:onsen1(l,r,13,None,'観光'),lambda l,r:onsen1(l,r,9)],'伊東':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,10,None,'ホテル')],'伊豆熱川':[lambda l,r:onsen1(l,r,8),lambda l,r:onsen1(l,r,9)],'伊豆稲取':[lambda l,r:onsen1(l,r,7)],'伊豆急下田':[lambda l,r:onsen1(l,r,6,None,'ホテル')]}
+LM.update({'大宮':loco,'大宮新幹線':lambda l,r:tower1(l,r,76,(196,204,212),'step'),'宇都宮':gyoza,'宇都宮新幹線':lambda l,r:rtower(l,r,62,(236,238,240),(70,120,190)),'日光':yomei,'鹿沼':ichigo,'高崎':daruma,'高崎新幹線':lambda l,r:tower1(l,r,72,(206,210,214),'heli'),'熊谷':lambda l,r:arcade(l,r,'熊谷うちわ通り',(196,70,60),4),'小山':lambda l,r:arcade(l,r,'小山祇園通り',(70,110,170),4),'小山新幹線':arena,
+'安中':lambda l,r:ryokan(l,r,'磯部の湯',2),'軽井沢':chapel,'軽井沢新幹線':lambda l,r:arcade(l,r,'旧軽銀座',(110,84,60),5,(120,92,70)),'小諸':lambda l,r:ryokan(l,r,'小諸の宿',2),'屋代':sakura,'上田新幹線':lambda l,r:castle(l,r,False,2,.9),'長野新幹線':lambda l,r:office(l,r,11,24)})
+LM2.update({'大宮':lambda l,r:arcade(l,r,'大宮すずらん通り',(60,140,90),5),'宇都宮':lambda l,r:arcade(l,r,'オリオン通り',(60,110,190),6),'日光':lambda l,r:ryokan(l,r,'日光の湯',3)})
 if __name__=='__main__':
     for n,f in list(LM.items())+[(k+'2',v) for k,v in LM2.items()]+[('道の駅',mich)]:
         l=L();b=f(l,np.random.default_rng(5));P=np.array(l.V.P);print(n,len(P),len(l.P.P),[round(float(x),1) for x in b],P.reshape(-1,3).min(0).round(1),P.reshape(-1,3).max(0).round(1))
