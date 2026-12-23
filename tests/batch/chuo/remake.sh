@@ -1,0 +1,1 @@
+cd /home/claude/chuo; python3 bowl.py >/dev/null; python3 lines.py | grep -v 湖; bash prep.sh; python3 ops.py | grep -c 区切り; python3 sta.py; bash runall.sh; rm -rf /home/claude/out4_rail; cp -r /home/claude/out4 /home/claude/out4_rail; bash runsta.sh; python3 ../yk/cut.py /home/claude/out4; tail -1 /tmp/rsta.log; grep -c DONE /tmp/rall.log

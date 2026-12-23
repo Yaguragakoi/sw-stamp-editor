@@ -7,14 +7,14 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from skimage.graph import MCP_Geometric
 import sgen as SG
-H=np.load('/home/claude/road/H_lake.npy');NZ,NX=H.shape
+H=np.load(os.environ.get('HL','/home/claude/road/H_lake.npy'));NZ,NX=H.shape
 def idx(p): return int(np.clip(p[1]/10,0,NZ-1)),int(np.clip(p[0]/10,0,NX-1))
 rv=np.load('/home/claude/shin/rivers.npz');KA=cKDTree(rv['A'])
 zz,xx=np.mgrid[0:NZ,0:NX];C=np.c_[xx.ravel()*10+5,zz.ravel()*10+5]
 dr_,ir=KA.query(C,distance_upper_bound=120);RIV=(dr_<np.r_[rv['W'],0][np.minimum(ir,len(rv['W']))]+14).reshape(NZ,NX)
 NA=np.isnan(H);h=np.where(NA,-20,H);SEA=(h<.8)&~RIV&~NA
 gy,gx=np.gradient(nd.gaussian_filter(h,1),10);SL=np.hypot(gx,gy)
-S=rails('/home/claude/out4/');mid=np.concatenate([S[:,0]*(1-u)+S[:,1]*u for u in np.linspace(0,1,7)])
+S=rails(os.environ.get('OUT4','/home/claude/out4/'));mid=np.concatenate([S[:,0]*(1-u)+S[:,1]*u for u in np.linspace(0,1,7)])
 ds,js=cKDTree(SG.l).query(mid[:,[0,2]]);SHIN=(ds<17)&(np.abs(mid[:,1]-SG.y[js])<1.5)
 KC=cKDTree(mid[~SHIN][:,[0,2]]);KSn=cKDTree(SG.l)
 def dist(K,r):
@@ -28,11 +28,11 @@ def fill(P,r=0):
 PZ={p['name']:p for p in json.load(open('/home/claude/road/plaza.json'))}
 for p in PZ.values():
     c,d,o=map(np.array,(p['c'],p['d'],p['o']));a=26 if p['b']==46 else 21;fill([c+d*u+o*v for u in np.arange(-a,a+1,4) for v in np.arange(-10,24,4)]);fill([c+d*u+o*v for u in np.arange(-p['b'],p['b']+1,4) for v in np.arange(21,33,4)])
-for z in SG.Z: fill([SG.at(q,v)[:2] for q in np.arange(z['a']-10,z['b']+11,5) for v in range(-20,21,5)])
+for z in SG.Z: fill([SG.at(q,v)[:2] for q in np.arange(z['a']-10,z['b']+11,5) for v in range(-20,21,5)]);fill([SG.at(q,v)[:2] for q in np.arange(z['za'],z['zb'],5) for v in range(-10,11,5)])
 fill([SG.at(q,v)[:2] for q in np.arange(400,830,6) for v in range(-76,-22,6)])
 # 港・空港・ホーム
 import shore,dem
-def port(out='/home/claude/out5/'):
+def port(out=os.environ.get('OUT4','/home/claude/out4/')):
     from ray import meshes
     for f in glob.glob(out+'data/tiles/*.xml')+[g for g in glob.glob('/home/claude/mod/data/tiles/*.xml') if not os.path.exists(out+'data/tiles/'+os.path.basename(g))]:
         m=re.search(r'island_(\d+)_(\d+)\.xml',f)
@@ -79,6 +79,13 @@ def segg(c,a,B,g0=.075):
     v=D[e];o=[]
     while e>=0: o.append(((e%NX)*10+5.,(e//NX)*10+5.));e=P[e]
     return o[::-1],float(v)
+_P=ctypes.CDLL('/home/claude/road/hp.so')
+def hseg(c,p,th,T,g0=.07,R=24.,turn=.35,margin=700.):
+    """向き付きの探索。T:[(x,z,角 or None)]。戻り：(点の列 x,z、終わりの角、費用、選んだ T の番号)"""
+    c=np.ascontiguousarray(c,np.float32);T=np.array([(t[0],t[1],99. if t[2] is None else t[2]) for t in T],float);A=np.r_[T[:,:2],[p]];x0,z0=np.maximum(0,A.min(0)-margin);x1,z1=np.minimum([NX*10-1,NZ*10-1],A.max(0)+margin);nw,nh=int((x1-x0)/6)+1,int((z1-z0)/6)+1;o=np.empty(3*20000);k=ctypes.c_double();ti=ctypes.c_int();q=lambda x,t:x.ctypes.data_as(ctypes.POINTER(t));D=ctypes.c_double
+    n=_P.hs(q(c,ctypes.c_float),q(_HG,ctypes.c_float),NZ,NX,D(x0),D(z0),nw,nh,D(p[0]),D(p[1]),D(th),q(T,D),len(T),D(g0),D(R),D(turn),q(o,D),20000,ctypes.byref(k),ctypes.byref(ti))
+    if n<1: raise Exception('道がない')
+    o=o[:3*n].reshape(-1,3);return o[:,:2].copy(),float(o[-1,2]),k.value,ti.value
 def snap(p,c,r=25):
     j,i=idx(p);best=None
     for dj in range(-r,r+1):

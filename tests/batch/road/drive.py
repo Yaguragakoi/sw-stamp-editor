@@ -24,8 +24,9 @@ for (X,Y),S in sorted(SG.items()):
     for k,g in G.items(): n+=1;print(X,Y,k[0],len(g),min(S,key=lambda q:np.abs((q[0]+q[1])/2-g[0][1]).sum())[2],g[0][1],'高さ',sorted({q[0] for q in g}),'色',g[0][2])
 print('当たる所',n)
 # つなぎ目
-for p in RM:
-    q=E.at(p.q0+0);w=[]
+XP=[E,RM[0]]
+for p in RM[1:]:
+    E=XP[p.xi];q=E.at(p.q0+0);w=[]
     for u in(0,8,16,24): a=p.at(u);i=np.hypot(*(E.l-a).T).argmin();w.append(float(p.h(u)-E.y[i]))
     r=next(c['road'] for c in IC if c['n']==p.ic);i=np.hypot(*(r.l-p.l[-1]).T).argmin();e=float(p.y[-1]-r.y[i])
     if max(map(abs,w[:2]))>.12 or abs(e)>.12: print('段差',p.name,p.sd,p.di,np.round(w,2),round(e,2))

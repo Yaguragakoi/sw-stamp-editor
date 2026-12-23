@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 from dem import center
 import dem,geo
 from map1 import ll,R
-OUT=sys.argv[1];S=pickle.load(open('/home/claude/yk/shore.pkl','rb'))
+OUT=sys.argv[1];S=pickle.load(open('/home/claude/yk/shore.pkl','rb'));[S.pop(k,None) for k in((18,12),(19,12),(19,11))]
 rng=np.random.default_rng(7)
 # ---- よける物 ----
 rp=[]

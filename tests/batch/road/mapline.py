@@ -3,7 +3,7 @@ import sys,os,struct;O=sys.argv[1].rstrip('/');sys.argv=['x'];sys.path[:0]=['/ho
 import numpy as np;from shot import E,RO,RM,LO
 from dem import center
 L=[]
-for p,vs,st in [(E,(-6.5,6.5),14.)]+[(r,(0,),12.) for r in RO]+[(r,(0,),12.) for r in RM]+[(LO,(0,),10.)]:
+for p,vs,st in [(E,(-6.5,6.5),14.)]+[(r,(0,),12.) for r in RO]+[(r,(-6.5,6.5) if r.kind=='exp' else (0,),12.) for r in RM]+[(LO,(0,),10.)]:
     for v in vs:
         q=np.linspace(0,p.L,max(2,int(p.L/st)+1));P=p.at(q,v)
         for a,b in zip(P[:-1],P[1:]): L.append((a,b))

@@ -24,7 +24,7 @@ TW={k:{a:np.array(v).reshape(-1,3,3) if a!='C' else np.array(v,np.uint8).reshape
 SZ={k:(d['S'][:,:,0].min(),d['S'][:,:,0].max(),d['S'][:,:,2].min(),d['S'][:,:,2].max()) for k,d in TW.items()}
 E=json.load(open('exits.json'))+json.load(open('/home/claude/shin/exits_shin.json'));ST=collections.OrderedDict()
 for e in E: ST.setdefault(e['name'],[]).append(e)
-BIG={'新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'静岡新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
+BIG={'新宿','新横浜','新大阪','東京新幹線','名古屋新幹線','京都新幹線','東京','横浜','名古屋','大阪','京都'};MID={'八王子','甲府','上諏訪','塩尻','松本','長野','中津川','多治見','静岡新幹線','大船','横須賀','静岡','浜松','小田原','岐阜','豊橋','沼津','逗子','鎌倉','伊東','熱海'}
 rail=lambda p:KR.query(p)[0]
 SOUP={}
 _US=collections.defaultdict(list)   # もう物を置いた所（6 m の升目）

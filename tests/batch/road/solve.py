@@ -6,7 +6,7 @@ import scipy.sparse as sp
 WE,WL,WR=9.,4.,2.6
 sys.path.insert(0,'/home/claude/yk')
 # ---- 細かい地面（2 m） ----
-B0,O4='/home/claude/base/','/home/claude/out4/'
+B0,O4='/home/claude/base/',os.environ.get('OUT4','/home/claude/out4/')
 _R={}
 def rast(T,px=2.):
     n=int(1000/px);Z=np.full((n,n),-99.,np.float32);T=T+500
@@ -83,7 +83,7 @@ def crossp(p,o,half):
     return [(q[a[0]],q[a[-1]],float(i[a[len(a)//2]])) for a in np.split(k,np.where(np.diff(k)>6)[0]+1)] if len(k) else []
 # ---- 本線と IC ----
 l,_,rep=EX.line();E=Path(l,'東名・名神',WE,'exp')
-ICT=[('横浜町田',(22330,4595),350),('大井松田',(20900,3966),700),('沼津',(18950,3482),450),('静岡',(16700,3190),500),('浜松',(13300,2690),450),('豊川',(12000,3960),500),('名古屋',(10920,6200),500),('岐阜羽島',(9950,7466),1000),('米原',(8330,8080),500),('京都南',(5150,6860),620),('豊中',(3700,6480),420)]
+ICT=[('横浜町田',(22330,4595),350),('大井松田',(20405,3836),40),('沼津',(18950,3482),450),('静岡',(16700,3190),500),('浜松',(13300,2690),450),('豊川',(12000,3960),500),('名古屋',(10920,6200),500),('岐阜羽島',(9950,7466),1000),('米原',(8330,8080),500),('京都南',(5150,6860),620),('豊中',(3700,6480),420)]
 # 仮の縦断（線路を越える・明石海峡）
 def elb():
     lb=[]
@@ -93,7 +93,7 @@ def elb():
 _w=np.array([(h[idx(p)]<.6) and p[0]<1900 for p in E.l]);AK=(float(E.d[_w].min()),float(E.d[_w].max()))   # 明石海峡の水面の区間
 _e=E.env();_e=np.where(E.gc<1.,np.maximum(_e,5.),_e);tprof(E,_e,_e+1.,[],elb(),.055,1500.,1500.);print('本線トンネル',[(round(a),round(b-a),round(c)) for a,b,c in E.tun]);print('明石海峡',AK,'本線の最高',E.y.max().round(1),'無理',round(E.bad,2))
 ED=edge;gsm=nd.gaussian_filter(h,1.5)
-def icscore(q,hv=40.,full=True):
+def icscore(q,hv=40.,full=True,E=None):
     U=np.arange(-255,256,15);best=None
     kap=np.abs(np.interp(q+U,E.d,np.gradient(np.unwrap(np.arctan2(E.t[:,1],E.t[:,0])),E.d))).max()
     r=[]
@@ -101,16 +101,26 @@ def icscore(q,hv=40.,full=True):
         V=np.arange(12,hv+9,7)*sd;P=np.array([E.at(q+u,v) for u in U for v in V if abs(v)<16+ (hv-8)*max(0,min(1,(215-abs(u))/110))+0]);J=np.clip((P[:,1]/10).astype(int),0,NZ-1);I_=np.clip((P[:,0]/10).astype(int),0,NX-1)
         bad=(NA|BL|SEA|RIV)[J,I_].sum()+(DC[J,I_]<14).sum()+((DS[J,I_]<16)&(SGH[J,I_]>-9)).sum()+(ED[J,I_]<9).sum();r.append((bad,float(np.ptp(gsm[J,I_]))))
     return r,kap
-IC=[]
-for n,p,R_ in ICT:
-    q0=float(E.d[np.hypot(*(E.l-p).T).argmin()]);c=[]
-    for q in np.arange(q0-R_,q0+R_+1,15):
-        if q<330 or q>E.L-330: continue
-        r,k=icscore(q);g0=float(gsm[idx(E.at(q))]);uu=np.arange(60,262,12.);vv=np.where(uu>200,11.6,11.6+(40-11.6)*(lambda x:x*x*(3-2*x))(np.clip((200-uu)/125,0,1)));pn=0.
-        for s_ in(1,-1):
-            for t_ in(1,-1): Y=E.h(q+s_*uu);gq=float(gsm[idx(E.at(q,t_*40.))]);yy=Y+(gq+.3-Y)*np.clip((200-uu)/150,0,1);gg=np.array([gsm[idx(p)] for p in E.at(q+s_*uu,t_*vv)]);pn+=float(np.clip(gg-yy-.8,0,None).sum())*5
-        pn+=sum(max(0,abs(float(E.h(q+u))-g0-7)-7)*8 for u in(-235,235))+max(0,float(E.h(q))-g0-9)*8
-        c.append((pn+r[0][0]*90+r[1][0]*90+r[0][1]+r[1][1]+abs(q-q0)*.02+k*2500*(k>1/400),q,r,k))
-    s=min(c,key=lambda x:x[0]);IC.append(dict(n=n,q=float(s[1]),r=s[2]));print(n,round(s[1]),np.round(E.at(s[1])),s[2],'R',round(1/max(s[3],1e-5)))
+def ics(E,ICT,xi):
+  IC=[]
+  for n,p,R_ in ICT:
+      q0=float(E.d[np.hypot(*(E.l-p).T).argmin()]);c=[]
+      for q in np.arange(q0-R_,q0+R_+1,15):
+          if q<330 or q>E.L-330: continue
+          r,k=icscore(q,E=E);g0=float(gsm[idx(E.at(q))]);uu=np.arange(60,262,12.);vv=np.where(uu>200,11.6,11.6+(40-11.6)*(lambda x:x*x*(3-2*x))(np.clip((200-uu)/125,0,1)));pn=0.
+          for s_ in(1,-1):
+              for t_ in(1,-1): Y=E.h(q+s_*uu);gq=float(gsm[idx(E.at(q,t_*40.))]);yy=Y+(gq+.3-Y)*np.clip((200-uu)/150,0,1);gg=np.array([gsm[idx(p)] for p in E.at(q+s_*uu,t_*vv)]);pn+=float(np.clip(gg-yy-.8,0,None).sum())*5
+          pn+=sum(max(0,abs(float(E.h(q+u))-g0-7)-7)*8 for u in(-235,235))+max(0,float(E.h(q))-g0-9)*8
+          c.append((pn+r[0][0]*90+r[1][0]*90+r[0][1]+r[1][1]+abs(q-q0)*.02+k*2500*(k>1/400),q,r,k))
+      s=min(c,key=lambda x:x[0]);IC.append(dict(x=xi,n=n,q=float(s[1]),r=s[2]));print(n,round(s[1]),np.round(E.at(s[1])),s[2],'R',round(1/max(s[3],1e-5)))
+  return IC
+IC=ics(E,ICT,0)
+import chuo2 as C2
+from vdp import eprof
+from pline import pline
+E2=Path(pline(C2.PI,5.),'中央自動車道',WE,'exp')
+def elb2(p): return [(a-3,b+3,y1+10.3) for a,b,y,y0,y1 in railx(p,WE+1.5,'c')+railx(p,WE+2.,'s')]
+_e=E2.env();eprof(E2,_e+.3,elb2(E2),[]);print('中央道',round(E2.L),'トンネル',[(round(a),round(b-a),round(c)) for a,b,c in E2.tun],'最高',E2.y.max().round(1),'高架最大',(E2.y-E2.gc).max().round(1),'勾配',np.abs(np.gradient(E2.y,E2.d)).max().round(3))
+XP=[E,E2];IC+=ics(E2,C2.ICT,1)
 if __name__=='__main__':
     pass

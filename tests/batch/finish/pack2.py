@@ -5,7 +5,9 @@ def cur(p):
     for b in(PC,M):
         if os.path.exists(b+p): return b+p
 same=lambda p:(q:=cur(p)) is not None and os.path.getsize(q)==os.path.getsize(R+p) and open(q,'rb').read()==open(R+p,'rb').read()
-N=[p for p in N if not same(p)];T=[t for t in T if not same(t)];over=[p for p in N if cur(p)];O=f'/mnt/user-data/outputs/izu_{TAG}/';os.makedirs(O,exist_ok=True)
+PV='/home/claude/out5_1223a/'   # ひとつ前の配布（入れていても入れていなくても、同じ結果になるように、どちらかと違えば入れる）
+_s=same;same=lambda p:_s(p) and (not os.path.exists(PV+p) or open(PV+p,'rb').read()==open(R+p,'rb').read())
+N=[p for p in N if not same(p)];T=[t for t in T if not same(t)];over=[p for p in N if cur(p) or os.path.exists(PV+p)];O=f'/mnt/user-data/outputs/izu_{TAG}/';os.makedirs(O,exist_ok=True)
 for t in T:
     if t.endswith('.bin'):
         b=open(R+t,'rb').read();o=0

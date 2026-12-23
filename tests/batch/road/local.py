@@ -1,34 +1,39 @@
 # 一般道：駅前 → IC（実際の道をなんとなくなぞる）
 from fin import *
 from pl import TM
+import izu
 EX_=json.load(open('/home/claude/coast2/exits.json'))+json.load(open('/home/claude/shin/exits_shin.json'))
 # 本線と IC の区域をふさぐ
 cl=cost('loc');BLK=np.zeros_like(BL)
 def mark(M,P,r):
     for p in np.atleast_2d(P):
         j,i=idx(p);k=int(r/10);M[max(0,j-k):j+k+1,max(0,i-k):i+k+1]=1
-q=np.arange(0,E.L,6.);EXC=np.zeros_like(BL);mark(EXC,E.at(q),12)
+EXC=np.zeros_like(BL)
+for _x in XP: mark(EXC,_x.at(np.arange(0,_x.L,6.)),12)
 STUB={}
 for c in IC:
-    us=np.arange(-275,276,9);mark(BLK,np.concatenate([E.at(c['q']+us,np.full(len(us),v)) for v in range(-44,45,8)]),8)
-ROADS=[];JT=[]
+    us=np.arange(-275,276,9);mark(BLK,np.concatenate([XP[c['x']].at(c['q']+us,np.full(len(us),v)) for v in range(-44,45,8)]),8)
+ROADS=[];JT=[];JOIN0={};PZS={}
 def roadcells(r,w=9):
     M=np.zeros_like(BL);mark(M,r.at(np.arange(0,r.L,6.)),w);return M
 RC=np.zeros_like(BL);RC2=np.zeros_like(BL)
 def allow(c,p,r=1):
     j,i=idx(p);c[j-r:j+r+1,i-r:i+r+1]=np.where(c[j-r:j+r+1,i-r:i+r+1]<0,3,c[j-r:j+r+1,i-r:i+r+1])
-def ways(l): return [ll(*p) for p in l]
+def dens(X,st=4.):
+    X=np.array([tuple(x) for x in X],float);X=X[np.r_[True,np.hypot(*np.diff(X,axis=0).T)>.3]];d=np.r_[0,np.cumsum(np.hypot(*np.diff(X,axis=0).T))];q=np.linspace(0,d[-1],max(3,int(round(d[-1]/st))+1));return np.c_[np.interp(q,d,X[:,0]),np.interp(q,d,X[:,1])]
+def ways(l): return [np.array(p,float) if p[0]>1000 else ll(*p) for p in l]
 def route(name,starts,W,target):
     """starts:[(点, 向き, 高さ, 直線の長さ)]。target：('ic',IC名) / ('end',0か1) / ('join',道の名前の一覧 or None)"""
     W=ways(W);best_yp=[None]
     def search(RCX):
         c=cl.copy();c=np.where(EXC,np.where(c<0,c,c+26),c);c[BLK]=-1;c[RCX]=-1;best=None
         if target[0]=='ic':
-            k=next(i for i in IC if i['n']==target[1]);T=[]
+            k=next(i for i in IC if i['n']==target[1]);T=[];E=XP[k['x']]
             for sd in(1,-1):
                 a=E.at(k['q'],sd*112.);
                 if c[idx(a)]>0 or True: allow(c,a,1);[allow(c,E.at(k['q'],sd*v),0) for v in(100.,106.)];T.append((a,[E.at(k['q'],sd*60.),E.at(k['q'],-sd*42.)],None,k,sd))
-        elif target[0]=='end':
+        elif target[0] in('end','end2'):
+            E=XP[target[0]=='end2']
             z=0. if target[1]==0 else E.L;t=E.t[0] if z==0 else -E.t[-1];p=E.at(z);a=p-t*40;allow(c,a,1);allow(c,p-t*28,1);T=[(a,[p],None,None,0)]
         elif target[0]=='plaza':
             T=[]
@@ -71,7 +76,7 @@ def route(name,starts,W,target):
     except Exception: pass
     if best is None: raise Exception(name+' 道がない')
     v,(p,d,y,st),P,T=best;d=np.array(d)/np.hypot(*d);I=dp(P,9.);X=[np.array(p),np.array(p)+d*st]+[x for x in I[1:-1] if np.hypot(*(x-(np.array(p)+d*st)))>32 and np.hypot(*(x-T[0]))>34]+[np.array(T[0])]+[np.array(x) for x in T[1]]
-    l,R=curve(X,75.,4.);r=Path(l,name,WL,'loc');r.y0=y;r.ic=T[3]['n'] if T[3] else None;r.join=T[2];r.end=target[1] if target[0]=='end' else None;r.y1=best_yp[0] if target[0]=='plaza' else None;r.xr=railx(r,2.0,'c');r.cost=v;r.Rmin=min(R) if R else 999
+    l,R=curve(X,75.,4.);r=Path(l,name,WL,'loc');r.y0=y;r.join0=(JOIN0[name],) if name in JOIN0 else None;r.ic=T[3]['n'] if T[3] else None;r.join=T[2];r.xi=int(target[0]=='end2') if target[0] in('end','end2') else IC[[i['n'] for i in IC].index(r.ic)]['x'] if r.ic else 0;r.end=target[1] if target[0] in('end','end2') else None;r.y1=best_yp[0] if target[0]=='plaza' else None;r.xr=railx(r,2.0,'c');r.cost=v;r.Rmin=min(R) if R else 999
     if T[3]: T[3]['road']=r;T[3]['sd']=T[4];r.icq=T[3]['q']
     finalize(r);ROADS.append(r);RC[:]=RC|roadcells(r,9);RC2[:]=RC2|roadcells(r,20)
     # つなぐ先に選べるよう、すぐ脇だけ通れるようにするのは T の点（30 m 脇）で足りる
@@ -88,16 +93,29 @@ def exit_(n):
 JOB=[('国道246号','東京',[(139.728,35.672),(139.70,35.658),(139.665,35.643)],('end',0)),('首都高連絡','東京新幹線',[],('join',None)),
  ('保土ヶ谷バイパス','横浜',[(139.595,35.452),(139.535,35.475)],('ic','横浜町田')),('環状2号','新横浜',[],('join',None)),
  ('横浜新道','大船',[(139.535,35.40)],('join',None)),('県道21号','鎌倉',[],('join',None)),('国道134号','逗子',[],('join',None)),('国道16号','横須賀',[],('join',None)),('久里浜街道','久里浜',[],('join',None)),
- ('国道255号','小田原',[],('ic','大井松田')),('国道135号 熱海','熱海',[],('join',None)),('国道135号 網代','網代',[],('join',['国道135号 熱海','国道135号 熱海','国道135号 網代','国道135号 伊東'],9.)),('国道135号 伊東','伊東',[],('join',['国道135号 網代','国道135号 熱海','国道135号 網代','国道135号 伊東'],9.)),('国道135号 伊豆高原','伊豆高原',[],('join',['国道135号 伊東','国道135号 熱海','国道135号 網代','国道135号 伊東'],9.)),('国道135号 熱川','伊豆熱川',[],('join',None,9.)),('国道135号 稲取','伊豆稲取',[],('join',None,9.)),('国道135号 河津','河津',[],('join',None,9.)),('国道135号 下田','伊豆急下田',[],('join',None,9.)),
+ ('国道255号','小田原',[],('ic','大井松田')),
+ ('#izu',None,None,None),
  ('国道246号 沼津','沼津',[],('ic','沼津')),('国道150号','静岡',[],('ic','静岡')),('駅南通り','静岡新幹線',[],('plaza','静岡')),
  ('国道152号','浜松',[],('ic','浜松')),('国道151号','豊橋',[(137.40,34.81)],('ic','豊川')),
  ('東山通','名古屋',[(136.93,35.17)],('ic','名古屋')),('桜通','名古屋新幹線',[],('join',None)),
  ('国道22号','岐阜',[],('ic','岐阜羽島')),('国道21号','米原',[],('ic','米原')),('国道1号 京都','京都',[],('ic','京都南')),('八条通','京都新幹線',[],('join',None)),
- ('新御堂筋','大阪',[],('ic','豊中')),('国道423号','新大阪',[],('join',None))]
+ ('新御堂筋','大阪',[],('ic','豊中')),('国道423号','新大阪',[],('join',None)),
+ ('甲州街道','新宿',[],('end2',0)),('青梅街道','新宿',[],('join',['国道246号','首都高連絡'])),('国道16号 八王子','八王子',[],('ic','八王子')),('国道358号','甲府',[],('ic','甲府昭和')),('国道20号 韮崎','韮崎',[],('ic','韮崎')),
+ ('国道19号','塩尻',[],('ic','伊那')),('国道19号 松本','松本',[],('join',['国道19号'])),('#chuo',None,None,None),('国道248号','多治見',[],('ic','多治見')),('#jct',None,None,None)]
 if __name__=='__main__':
+    import sys as _s
+    ONLY=_s.argv[1].split(',') if len(_s.argv)>1 else None
     for n,s,w,t in JOB:
+        if ONLY and n not in ONLY: continue
+        if n=='#izu': PZS['沼津']=max((0,1),key=lambda k:plaza('沼津')[k][0][0]);izu.run(globals());continue
+        if n=='#chuo': izu.run2(globals());continue
+        if n=='#jct':
+            r=next(o for o in ROADS if o.ic=='岐阜羽島');d=r.l[-1]-r.l[-3];d/=np.hypot(*d)
+            try: route('小牧JCT連絡路',[(r.l[-1],d,float(r.y[-1]),24.)],[],('end2',1))
+            except Exception as e: print('×',n,e)
+            continue
         try: route(n,plaza(s) if s in PZ else exit_(s),w,t)
         except Exception as e: print('×',n,s,e,flush=True)
-    pickle.dump((E,IC,ROADS),open('net0.pkl','wb'));print('一般道 計',round(sum(r.L for r in ROADS)))
+    pickle.dump((XP,IC,ROADS),open('net0.pkl','wb'));print('一般道 計',round(sum(r.L for r in ROADS)))
     from view import view
-    view([(E.l,'m-')]+[(r.l,'k-') for r in ROADS],H,{r.name:tuple(r.at(r.L/2)) for r in ROADS})
+    view([(x.l,'m-') for x in XP]+[(r.l,'k-') for r in ROADS],H,{r.name:tuple(r.at(r.L/2)) for r in ROADS})

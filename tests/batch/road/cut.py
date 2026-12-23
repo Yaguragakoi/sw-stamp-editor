@@ -10,7 +10,7 @@ if os.path.exists(SAVE): shutil.rmtree('/home/claude/out4');shutil.copytree(SAVE
 else: shutil.copytree('/home/claude/out4',SAVE)
 shore.OUT=OUT
 def wid(p,q):
-    if p.kind=='exp': return 4+5*np.clip(np.asarray(q)/45,0,1)
+    if p.kind=='exp': return 4+5*np.clip(np.minimum(np.asarray(q),1e9 if '中央' not in p.name else p.L-np.asarray(q))/45,0,1)
     if p.kind=='ramp': return np.interp(q,p.d,p.w)
     return np.full(np.shape(q),float(p.W))
 P=[];Y=[];Wd=[];TB=[]
@@ -20,7 +20,7 @@ for p in ALL:
     P.append(p.at(q[~t]));Y.append(p.h(q[~t]));Wd.append(wid(p,q[~t]))
 P=np.concatenate(P);Y=np.concatenate(Y);Wd=np.concatenate(Wd);TR=cKDTree(P);SL=1.15
 def field(x):
-    d,i=TR.query(x,k=10,distance_upper_bound=60);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)
+    d,i=TR.query(x,k=10,distance_upper_bound=120);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)
 def above(Q,c):
     """三角形のどこかが道の面より高いか（約 2 m おきに見る）"""
     L=np.linalg.norm(Q-np.roll(Q,1,1),axis=2).max(1);N=np.clip(np.ceil(L/2.2).astype(int),1,40);o=np.zeros(len(Q),bool)
@@ -61,7 +61,7 @@ for X,Z_ in shore.tiles:
     if not len(TR.query_ball_point(c,730)) and not any((k0[0]+i,k0[1]+j) in BX for i in(-1,0,1) for j in(-1,0,1)): continue
     refs=shore.ref(X,Z_);L_=[shore.load(q) for q in refs];T=np.concatenate([t for t,_ in L_]).astype(float);C=np.concatenate([k[:,0] if k.ndim==3 else k for _,k in L_])[:,:3].astype(int);n0=len(T);w=lambda v:v.reshape(-1,3)[:,[0,2]]+c
     g=terr(C);m=T.mean(1)[:,[0,2]]+c;r=np.linalg.norm(T-T.mean(1,keepdims=True),axis=2).max(1);bed=np.abs(C-[104,102,98]).max(1)<=2;g&=~(bed&(KRL.query(m)[0]<5))
-    f,_=field(m);near=g&(TR.query(m)[0]<r+36)
+    f,_=field(m);near=g&(TR.query(m)[0]<r+85)
     # 細かく割るのは、実際に道より高い三角形のそばだけ
     tall=np.zeros(len(T),bool)
     if near.any(): tall[np.where(near)[0]]=above(T[near],c)
@@ -69,7 +69,7 @@ for X,Z_ in shore.tiles:
     if tall.any():
         keep,kc=T[~tall],C[~tall];kg=g[~tall];wk,wc=T[tall],C[tall];done=[];dc=[]
         for it in range(12):
-            p,q=wk,wk[:,[1,2,0]];Ln=np.hypot(p[:,:,0]-q[:,:,0],p[:,:,2]-q[:,:,2]);M=(p+q)/2;dd=TR.query((M[:,:,[0,2]]+c).round(2).reshape(-1,2))[0].reshape(-1,3);sp=(Ln>3.2)&(dd-Ln/2<16);sp|=(Ln>7)&(dd-Ln/2<30);n=sp.any(1);n[n]=above(wk[n],c);done.append(wk[~n]);dc.append(wc[~n])
+            p,q=wk,wk[:,[1,2,0]];Ln=np.hypot(p[:,:,0]-q[:,:,0],p[:,:,2]-q[:,:,2]);M=(p+q)/2;dd=TR.query((M[:,:,[0,2]]+c).round(2).reshape(-1,2))[0].reshape(-1,3);sp=(Ln>3.2)&(dd-Ln/2<16);sp|=(Ln>7)&(dd-Ln/2<30);sp|=(Ln>13)&(dd-Ln/2<85);n=sp.any(1);n[n]=above(wk[n],c);done.append(wk[~n]);dc.append(wc[~n])
             if not n.any(): break
             wk,wc,sp,M,Ln=wk[n],wc[n],sp[n],M[n],Ln[n];kk=np.where(sp,Ln.round(3),-1).argmax(1);i=np.arange(len(wk));p0,p1,p2,q=wk[i,kk],wk[i,(kk+1)%3],wk[i,(kk+2)%3],M[i,kk];wk=np.concatenate([np.stack([p0,q,p2],1),np.stack([q,p1,p2],1)]);wc=np.concatenate([wc,wc])
         else: done.append(wk);dc.append(wc)
