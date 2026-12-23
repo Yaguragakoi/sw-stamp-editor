@@ -3,7 +3,8 @@ import sys,os,re,glob,collections;sys.path[:0]=['/home/claude/yk','/home/claude/
 import numpy as np,geo,dem
 O=sys.argv[1].rstrip('/');M='/home/claude/mod';TOL=.007;LMAX=16.
 RA,HD,TP,SL,MD=(78,53,51),(77,79,78),(178,178,179),(79,71,71),(101,92,91);code=lambda C:C[:,0].astype(np.int64)*65536+C[:,1]*256+C[:,2];c1=lambda c:c[0]*65536+c[1]*256+c[2]
-FC=[RA]*5+[HD,TP,HD]+[RA]*4;PR=np.repeat([c1(c) for c in FC],2);PS=np.array([c1(SL)]*4+[c1(MD)]*2+[c1(SL)]*20);DROP={0,3,9}
+FC=[RA]*3+[HD,TP,HD]+[RA]*3;NF=len(FC);TPI=4;   # rail.js の railAlong と同じ並び（底と頭の下の 3 面は、もう作られていない）
+PR=np.repeat([c1(c) for c in FC],2);PS=np.array([c1(SL)]*4+[c1(MD)]*2+[c1(SL)]*20);DROP=set()
 def quads(T):
     """(2k,3,3) → 四角形 (k,4,3)：q0 q1 q2 q3"""
     a,b=T[::2],T[1::2];s1=(np.abs(a[:,1:2]-b).max(2)<1e-6).any(1);q1=np.where(s1[:,None],a[:,2],a[:,1]);q2=np.where(s1[:,None],a[:,1],a[:,2]);s2=np.abs(b[:,1]-q2).max(1)<1e-6;q3=np.where(s2[:,None],b[:,2],b[:,1]);return np.stack([a[:,0],q1,q2,q3],1),~s1
@@ -18,15 +19,15 @@ def light(T,C):
     while i<n:
         if mR[i]:
             a=i
-            while i<n and mR[i]: i+=24
-            i=min(i,n);run.append((a,(i-a)//24))
+            while i<n and mR[i]: i+=2*NF
+            i=min(i,n);run.append((a,(i-a)//(2*NF)))
         elif mS[i]: slp.append(i);i+=26
         else: i+=1
-    FCa=np.array(FC,np.uint8);use=[f for f in range(12) if f not in DROP]
+    FCa=np.array(FC,np.uint8);use=[f for f in range(NF) if f not in DROP]
     for a,m in run:
-        Q,fl=quads(T[a:a+24*m]);Q=Q.reshape(m,12,4,3);fl=fl.reshape(m,12)
+        Q,fl=quads(T[a:a+2*NF*m]);Q=Q.reshape(m,NF,4,3);fl=fl.reshape(m,NF)
         # つながりの確かめ
-        ok=np.abs(Q[:-1,6,1]-Q[1:,6,0]).max(1)<1e-4 if m>1 else np.ones(0,bool);p=np.concatenate([Q[:,6,0]*.5+Q[:,6,3]*.5,Q[-1:,6,1]*.5+Q[-1:,6,2]*.5]);v=0;keep[a:a+24*m]=0
+        ok=np.abs(Q[:-1,TPI,1]-Q[1:,TPI,0]).max(1)<1e-4 if m>1 else np.ones(0,bool);p=np.concatenate([Q[:,TPI,0]*.5+Q[:,TPI,3]*.5,Q[-1:,TPI,1]*.5+Q[-1:,TPI,2]*.5]);v=0;keep[a:a+2*NF*m]=0
         while v<m:
             w=v+1;hi=min(m,v+40)
             while w<hi and ok[w-1]:
@@ -57,6 +58,7 @@ if __name__=='__main__':
     open(mk,'w').write('1')
     tot=[0,0];G=collections.defaultdict(list)
     for f in glob.glob(O+'/meshes/sw_rails/*_tracks_*.mesh'): m=re.match(r'(.*_tracks_[0-9a-z]+)_(\d+)\.mesh$',os.path.basename(f));G[m[1]].append(int(m[2]))
+    G={}   # 線路はエディタ（rail.js）が作る時点で軽くしてある。ここで二重に軽くすると、レールの側面を取りちがえて消してしまう
     for g,ks in sorted(G.items()):
         if f'{g}_' not in open(f"{O}/data/tiles/arid_{re.search(r'island_[0-9]+_[0-9]+',g)[0]}.xml").read(): continue   # もう使っていない線路
         _x=open(f"{O}/data/tiles/arid_{re.search(r'island_[0-9]+_[0-9]+',g)[0]}.xml").read();ks=sorted(k for k in ks if f'{g}_{k}.mesh' in _x);T=[];C=[];dem.M=O+'/'

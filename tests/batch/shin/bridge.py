@@ -3,18 +3,35 @@ import sys;sys.path.insert(0,'/home/claude/shin')
 from base import *
 import geo,json,collections
 from scipy.spatial import cKDTree
-sys.argv=['x','/home/claude/out4']
+sys.argv=['x','/home/claude/out4_r1']
 import stn
 r=np.load('rivers.npz');A,W=r['A'],r['W'];LP_='/home/claude/lake/pts.npy'
 if os.path.exists(LP_): A=np.concatenate([A,np.load(LP_)])   # 浜名湖
-KA=cKDTree(A);S=rails('/home/claude/out2/')
-stn.shore.OUT='/home/claude/out4/';H4=stn.ht;HM2={}
+KA=cKDTree(A);S=rails('/home/claude/out4_r1/')
+stn.shore.OUT='/home/claude/out4_r1/';H4=stn.ht;HM2={}
 def H2(x,z):
     k=stn.tile((x,z))
     if k not in HM2:
-        stn.shore.OUT='/home/claude/out2/';HM2[k]=stn.raster(np.concatenate([stn.shore.load(q)[0] for q in stn.shore.ref(*k)])+np.array([500.,0,500.]));stn.shore.OUT='/home/claude/out4/'
+        stn.shore.OUT='/home/claude/out2/';HM2[k]=stn.raster(np.concatenate([stn.shore.load(q)[0] for q in stn.shore.ref(*k)])+np.array([500.,0,500.]));stn.shore.OUT='/home/claude/out4_r1/'
     v=HM2[k][min(499,int((z%1000)/2)),min(499,int((x%1000)/2))];return -5 if np.isnan(v) else float(v)
 # 新しい地形は、新幹線を引いている途中でも変わらない川だけを読む（carve の出力の写し）
+sys.path.insert(0,'/home/claude/insp');import lib as IL
+_GC={};_IN={}
+def deck(p,N):
+    k=stn.tile((p[0],p[2]))
+    if k not in _GC:
+        T,C,K=IL.load('/home/claude/out4_r1',k);C=C.astype(int);m=(K!=7)&~(((C[:,1]>C[:,0]+5)&(C[:,1]>C[:,2]+8))|((C[:,0]>=C[:,2]+16)&(C[:,0]<215)));T=T[m];C=C[m]
+        o=center(*k);_IN[k]=IL.Grid(T,(o[0]-500,o[1]-500,o[0]+500,o[1]+500)) if len(T) else None;_GC[k]=1
+        for z in RI:
+            f=f'/home/claude/{z}/insert_{z[4:7]}.json'
+    g=_IN[k]
+    if g is None: return False
+    q=np.array([(p+N*v)[[0,2]] for v in(-1.2,0,1.2)]);h=g.tops(q,p[1]+.3);return int((h>p[1]-2.3).sum())>=2
+RI=[]
+import sgen as SGN
+_KS=cKDTree(SGN.ALLL)
+def SGY(p):
+    d_,i_=_KS.query([p[0],p[2]]);return SGN.ALLY[i_] if d_<18 else -99.
 SEG=[];nod=collections.defaultdict(list)
 for a,b in S:
     m=(a+b)/2
@@ -23,7 +40,7 @@ for a,b in S:
     if l<.05: continue
     t=(b-a)/l;N=np.array([-t[2],0,t[0]]);n=max(1,int(np.ceil(l/2)));ok=[]
     for i in range(n):
-        p=a+(b-a)*(i+.5)/n;lo=min(H4(*(p+N*v)[[0,2]]) for v in(-2.2,0,2.2));hi=H2(p[0],p[2]);ok.append(lo<p[1]-.95 and hi-lo>.4)
+        p=a+(b-a)*(i+.5)/n;lo=min(H4(*(p+N*v)[[0,2]]) for v in(-2.2,0,2.2));hi=H2(p[0],p[2]);ok.append(lo<p[1]-.95 and (hi-lo>.4 or (hi<p[1]-.95 and KA.query([p[0],p[2]])[0]<60)) and not deck(p,N) and not any(abs(p[1]-SGY(p))<1.2 for _ in(0,)))
     for i in range(n):
         if ok[i] or (i and ok[i-1]) or (i<n-1 and ok[i+1]): SEG.append((a+(b-a)*i/n,a+(b-a)*(i+1)/n,t,N,ok[i]))
 if os.path.exists(LP_):   # 湖のそばで、水の上でない切れ端は橋にしない
@@ -35,7 +52,7 @@ if os.path.exists(LP_):   # 湖のそばで、水の上でない切れ端は橋�
     wet=collections.defaultdict(bool)
     for i_,c_ in enumerate(C): wet[fd(i_)]|=(H4(c_[0],c_[2])<.3 and H2(c_[0],c_[2])>-4.5) or KLK.query(c_[[0,2]])[0]>70
     SEG=[s_ for i_,s_ in enumerate(SEG) if wet[fd(i_)]]
-C=np.array([(s[0]+s[1])/2 for s in SEG]);print('橋の長さ',sum(np.hypot(*(s[1]-s[0])[[0,2]]) for s in SEG))
+C=np.array([(s[0]+s[1])/2 for s in SEG]);np.save('/tmp/brgC.npy',C);print('橋の長さ',sum(np.hypot(*(s[1]-s[0])[[0,2]]) for s in SEG))
 # 端：つながる区間が無い側
 E=np.array([s[k] for s in SEG for k in(0,1)]);KE=cKDTree(E)
 V=collections.defaultdict(lambda:(geo.Soup(),geo.Soup()))

@@ -34,6 +34,7 @@ def frees(p,a,b,c):
     i=np.clip(((p+1000)/5).astype(int),0,None);return ~PADW[np.minimum(i[:,1],PADW.shape[0]-1),np.minimum(i[:,0],PADW.shape[1]-1)]& (KR.query(p)[0]>a)&(KP.query(p)[0]>b)&(KO.query(p)[0]>c)
 INS={};tot=0;nt=0;os.makedirs(OUTD+'/meshes/sw_forest',exist_ok=True);CAP=330
 for X,Y in shore.tiles:
+    if (X,Y)==(28,7): continue   # 滑走路（元からある）
     R_=shore.ref(X,Y)
     if not R_: continue
     T=[];C=[]

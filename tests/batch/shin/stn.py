@@ -139,8 +139,9 @@ def station(z):
         for s in(1,-1): b.box(qa,qb,min(s*HW,s*(HW-.25)),max(s*HW,s*(HW-.25)),ST,.75,CON,faces='tnsew')
         qe=qa if n=='東京' else qb;s=1 if n=='東京' else -1
         THRU=n=='東京' and os.path.exists('/home/claude/shin/sroute_T.pkl')   # 東京は通り抜け
-        for v0_,v1_ in(((-HW,-5.6),(5.6,HW)) if THRU else ((-HW,HW),)): b.box(min(qe,qe+s*.4),max(qe,qe+s*.4),v0_,v1_,ST,1.9,CON)
-        for t in((12.5,-12.5) if THRU else (2.5,-2.5,12.5,-12.5)): # 車止め
+        for v0_,v1_ in(() if THRU else ((-HW,HW),)):   # 東京は 4 線とも大宮方面へ抜ける
+            b.box(min(qe,qe+s*.4),max(qe,qe+s*.4),v0_,v1_,ST,1.9,CON)
+        for t in(() if THRU else (2.5,-2.5,12.5,-12.5)): # 車止め
             g=qe+s*5.2;b.box(g-.35,g+.35,t-1.3,t+1.3,ST,1.0,(206,64,48));b.box(g-.37,g+.37,t-1.3,t+1.3,.45,.7,WH,False);b.beam((g-s*.3,.8,t-.9),(g-s*2.2,ST,t-.9),.22,DARK);b.beam((g-s*.3,.8,t+.9),(g-s*2.2,ST,t+.9),.22,DARK)
     if n=='東京':
         q=DP.QA;a_,b_=DP.lead_v(q)-2.95,-(max(offs(q))+2.95);b.quad([(q,SB,a_),(q,SB,b_),(q,ST,b_),(q,ST,a_)],CON,(1,0,0),True);DEPOT(b)
@@ -276,6 +277,31 @@ def station(z):
         x,zz,_=at(en,s*(X+.4));x2,z2,_=at(en,s*(X+1.4));t_=at(en+1,0);t0=at(en,0);ex.append(dict(name=n if n not in('東京','名古屋','京都','静岡','小田原','大宮','小山','宇都宮','高崎','軽井沢','上田','長野') else n+'新幹線',tag='shin',kind='concourse',p=[x,R+F,zz],d=[t_[0]-t0[0],t_[1]-t0[1]],o=[x2-x,z2-zz]))
     print(n,'床',round(F+R,2),'地盤',round(gn,1),round(gx,1),'階高',round(H,2),'桁下',round(CE-F,2),'三角形',b.V.ntri(),b.P.ntri())
     AUD.append((n,b.O));return b,LT,ex
+def throatN():
+    """東京駅の北：外側の 2 線が本線に寄るまでの広い床。まん中は元の高架橋、その両わきに床・高欄・橋脚を足す"""
+    R=float(np.interp(0,d,y));b=B(R);f={1:ramp(3,144,12.5,2.5),-1:ramp(3,141,12.5,2.5)};SB=-1.55;ST=-.55;LX=[]
+    sys.path.insert(0,'/home/claude/yk');from quality import graph as _gr;A_,G_=_gr(OUT.rstrip('/'));lo=np.array([A_[i]+(A_[j]-A_[i])*u for i,k in G_.items() for j in k if i<j and np.hypot(A_[i][0]-23930,A_[i][2]-5270)<260 and A_[i][1]<8 for u in np.linspace(0,1,9)])
+    dh=lambda q:float(np.interp(q,d,y))-R
+    for s,g in f.items():
+        E_=np.linspace(8,136,33);w=lambda q:max(5.46,g(q)+2.95)
+        for p,q in zip(E_[:-1],E_[1:]):
+            a,c=w(p),w(q);hp,hq=dh(p),dh(q);iv=4.55
+            for h,cl,wn in((ST,(136,132,126),(0,1,0)),(SB,CON,(0,-1,0))): b.quad([(p,h+hp,s*iv),(q,h+hq,s*iv),(q,h+hq,s*c),(p,h+hp,s*a)],cl,wn,True)
+            b.quad([(p,SB+hp,s*a),(q,SB+hq,s*c),(q,.45+hq,s*c),(p,.45+hp,s*a)],CON,(0,0,s),True);b.quad([(p,ST+hp,s*(a-.22)),(q,ST+hq,s*(c-.22)),(q,.45+hq,s*(c-.22)),(p,.45+hp,s*(a-.22))],CON,(0,0,-s),True);b.quad([(p,.45+hp,s*(a-.22)),(q,.45+hq,s*(c-.22)),(q,.45+hq,s*c),(p,.45+hp,s*a)],TOPC,(0,1,0),True)
+        q=136.;a=w(q);b.quad([(q,SB+dh(q),s*4.55),(q,SB+dh(q),s*a),(q,.45+dh(q),s*a),(q,.45+dh(q),s*4.55)],CON,(1,0,0),True)
+        # 橋脚：下を通る中央線・道路・線路をよける
+        q=17.
+        while q<104:
+            a=w(q)
+            if a<7.4: break
+            for dq in(0,-3,3,-6,6):
+                v=a-1.9;x,z_=at(q+dq,s*v)[:2];ok=not len(lo) or np.hypot(lo[:,0]-x,lo[:,2]-z_).min()>4.3
+                if ok: break
+            if ok:
+                gy=ht(x,z_)-R;h=dh(q+dq);b.box(q+dq-.75,q+dq+.75,min(s*3.,s*(a-.4)),max(s*3.,s*(a-.4)),SB-1.2+h,SB+h,CON2);b.box(q+dq-.72,q+dq+.72,s*v-.75,s*v+.75,min(gy,0)-1.5,SB-1.2+h,CON2)
+            else: print('橋脚を置けない',round(q),s)
+            q+=12.
+    print('東京の北の床',b.V.ntri());return b
 AUD=[]
 if __name__=='__main__':
     SP={};EX=[]
@@ -284,6 +310,10 @@ if __name__=='__main__':
         for i,S in enumerate((b.V,b.P)):
             for t,c in zip(S.P,S.C): SP.setdefault(tile((t[:,0].mean(),t[:,2].mean())),(geo.Soup(),geo.Soup(),[]))[i].P.append(t);SP[tile((t[:,0].mean(),t[:,2].mean()))][i].C.append(c)
         for l_ in LT: SP[tile((l_[0],l_[2]))][2].append(l_)
+    if RT=='T':
+        b=throatN()
+        for i,S in enumerate((b.V,b.P)):
+            for t,c in zip(S.P,S.C): k_=tile((t[:,0].mean(),t[:,2].mean()));SP.setdefault(k_,(geo.Soup(),geo.Soup(),[]))[i].P.append(t);SP[k_][i].C.append(c)
     if RT=='T':   # 日光線の終点（日光）の車止め
         NU=__import__('subprocess').run([sys.executable,'-c',"""
 import os,sys,io,contextlib,json,pickle;os.environ['HL']='/home/claude/chuo/H5.npy';sys.path[:0]=['/home/claude/chuo']

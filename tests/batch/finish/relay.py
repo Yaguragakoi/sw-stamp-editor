@@ -29,6 +29,44 @@ if os.environ.get('XOV'):   # 折り返しの渡り線：xov.py が決めた所�
         for q in P[1:-1]: n_=len(A);A.append(q);G[n_]=set();G[last].add(n_);G[n_].add(last);last=n_
         G[last].add(b);G[b].add(last)
     A=np.array(A);G={k:v for k,v in G.items() if v};print('渡り線：外した',nr,'足した',len(x_['add']))
+DEP=os.environ.get('DEP')
+if DEP:   # 一部だけ引き直す（fix/dep2.json）。まわりの線路は動かさない
+    J_=json.load(open('/home/claude/fix/dep2.json'));A=list(A)
+    def near_(p): Q=np.array(A);i=min(G,key=lambda i:np.abs(Q[i]-p).sum());assert np.abs(Q[i]-p).sum()<1.6,(p,Q[i]);return i
+    kp={near_(p) for p in J_['keep']};dead=set()
+    for p in J_['rm']:   # その線の点を、残す点に当たるまで両側へ消す
+        Q=np.array(A);t=[(float(np.hypot(*(Q[i]+(Q[j]-Q[i])*np.clip(((np.array(p)-Q[i])[[0,2]]@(Q[j]-Q[i])[[0,2]])/max(1e-9,(Q[j]-Q[i])[[0,2]]@(Q[j]-Q[i])[[0,2]]),0,1)-p)[[0,2]])),i,j) for i in G for j in G[i] if i<j and np.hypot(*(Q[i]-p)[[0,2]])<40]
+        e,i,j=min(t);assert e<3,(p,e);st_=[i,j]
+        while st_:
+            i=st_.pop()
+            if i in kp or i in dead: continue
+            dead.add(i);st_+=[j for j in G[i]]
+    for i in dead:
+        for j in list(G[i]): G[j].discard(i)
+        G.pop(i)
+    G={k:v for k,v in G.items() if v or k in kp};print('外した点',len(dead));ED=[]
+    def onto(p,t):
+        Q=np.array(A);best=None
+        for i in G:
+            if abs(Q[i,0]-p[0])>30 or abs(Q[i,2]-p[2])>30 or abs(Q[i,1]-p[1])>1.2: continue
+            if np.abs(Q[i]-p).sum()<.6 and (best is None or best[3] is not None): best=(0,i,i,None,1)
+            for j in G[i]:
+                d=(Q[j]-Q[i])[[0,2]];L2=d@d
+                if L2<1e-6 or abs(d@t)/np.sqrt(L2)<.95: continue
+                u=float(np.clip((np.array([p[0],p[2]])-Q[i][[0,2]])@d/L2,0,1));e=np.hypot(*(Q[i][[0,2]]+d*u-[p[0],p[2]]))
+                if best is None or (best[3] is not None and e<best[0]): best=(e,i,j,u,np.sqrt(L2))
+        e,i,j,u,l=best;assert e<.8,(p,e)
+        if u is None or u*l<1.6: return i
+        if (1-u)*l<1.6: return j
+        n_=len(A);A.append(Q[i]+(Q[j]-Q[i])*u);G[i].discard(j);G[j].discard(i);G[n_]={i,j};G[i].add(n_);G[j].add(n_);return n_
+    for x in J_['add']:
+        P=[np.array(q,float) for q in x['p']];ED+=P;t0=(P[1]-P[0])[[0,2]];t0/=np.hypot(*t0);t1=(P[-1]-P[-2])[[0,2]];t1/=np.hypot(*t1);a=onto(P[0],t0);last=a
+        try: b=onto(P[-1],t1)
+        except (AssertionError,TypeError): b=None
+        for q in P[1:-1]+([P[-1]] if b is None else []): n_=len(A);A.append(q);G[n_]={last};G[last].add(n_);last=n_
+        if b is not None: G[last].add(b);G[b].add(last)
+        print('足した',P[0].round(1),'→',P[-1].round(1),'つないだ' if b is not None else '終点')
+    A=np.array(A);ED=np.array(ED)
 _A=list(A)
 for q in np.array([[19497.8,16.,13000.],[19502.2,16.,13000.]]):   # メインランドの橋まで、最後の数 m をつなぐ
     e=[i for i in G if len(G[i])==1 and .5<np.abs(_A[i]-q).sum()<9 and abs(_A[i][0]-q[0])<.8] if min(np.abs(_A[i]-q).sum() for i in G)>.3 else []
@@ -61,6 +99,9 @@ for c in R:
     for x in q[1:-1]: I.append(len(X));X.append(np.array([np.interp(x,d,p[:,k]) for k in range(3)]))
     I.append(node(c[-1]));CH.append(I)
 X=np.array(X);n=len(X)
+if DEP:
+    from scipy.spatial import cKDTree as _K
+    _far=_K(ED).query(X)[0]>14
 # 2) つながりの列：分岐はまっすぐ抜ける組をつなぐ
 SEQ=[list(c) for c in CH];ends=collections.defaultdict(list)
 for i,c in enumerate(CH): ends[c[0]].append(c);ends[c[-1]].append(c[::-1])
@@ -74,7 +115,9 @@ for q in SEQ:
     for i in range(len(q)-3): rows.append(q[i:i+4])
 rows=np.array(rows);m=len(rows);D=sp.csr_matrix((np.tile([-1.,3,-3,1],m),(np.repeat(np.arange(m),4),rows.ravel())),shape=(m,n))
 def solve(lam,W): a=1/(2*np.pi*H/lam)**6;return splu((sp.diags(W)+a*D.T@D).tocsc())
-W=np.ones(n);PIN=np.array([[19497.8,16.,13000.],[19502.2,16.,13000.]])   # メインランドの橋の線路の端：動かさない
+W=np.ones(n)
+if DEP: W[_far]=1e7
+PIN=np.array([[19497.8,16.,13000.],[19502.2,16.,13000.]])   # メインランドの橋の線路の端：動かさない
 _pi=[int(np.argmin(np.abs(X-q).sum(1))) for q in PIN];_pi=[i for i,q in zip(_pi,PIN) if np.abs(X[i]-q).sum()<1.2]
 for i,q in zip(_pi,PIN): X[i]=q
 W[_pi]=1e7;S=solve(46.,W);Y=np.c_[S.solve(W*X[:,0]),X[:,1],S.solve(W*X[:,2])];S=solve(60.,W);Y[:,1]=S.solve(W*X[:,1]);print('固定した点',len(_pi))
@@ -100,6 +143,7 @@ def pick(c):
     if len(I)>2 and I[-1]-I[-2]<2 and I[-2]-I[-3]>2: I[-2]-=1
     return [c[i] for i in I]
 P2=[pick(c) for c in CH]
+if DEP: Y[_far]=X[_far]
 # 検査
 bad=0;wm=0;Y[_pi]=X[_pi]
 for c in P2:
@@ -138,10 +182,27 @@ for c in P2:
             if i!=j: d['L'][i].add(j);d['L'][j].add(i)
         o=center(*t);d['lines'].append([[round(float(x[0][0]-o[0]),3),round(float(x[0][1]),3),round(float(x[0][2]-o[1]),3)] for x in q])
 # 5) メッシュ
-for f in glob.glob(out+'/meshes/sw_rails/*_tracks_rl_[0-9]*.*'): os.remove(f)   # 前に作った分を残さない
+if DEP:
+    TS={(25,8),(26,8)};T={k:v for k,v in T.items() if k in TS}
+    old={}   # 境の点は、となりのタイルにある点とぴったり同じ場所に
+    for f in glob.glob(out+'/data/tiles/*.xml'):
+        m_=re.search(r'_(\d+)_(\d+)\.xml',f);k_=(int(m_[1]),int(m_[2]))
+        if k_ in TS or max(abs(k_[0]-25.5),abs(k_[1]-8))>1.6: continue
+        o_=center(*k_);old[k_]=[(o_[0]+float(re.search(r'30="([^"]*)"',e)[1]) if '30=' in e else o_[0],float((re.search(r'31="([^"]*)"',e) or [0,0])[1]),o_[1]+(float(re.search(r'32="([^"]*)"',e)[1]) if '32=' in e else 0)) for e in re.findall(r'<track [^>]*>\s*<transform([^>]*)/>',open(f).read())]
+    OP=np.array([p for v in old.values() for p in v]);ns=0
+    for k_,d_ in T.items():
+        o_=center(*k_)
+        for i_,p_ in enumerate(d_['P']):
+            if min(p_[0]%1000,1000-p_[0]%1000,p_[2]%1000,1000-p_[2]%1000)<.02:
+                e_=np.abs(OP-p_).sum(1)
+                if e_.min()<.4: d_['P'][i_]=OP[e_.argmin()].copy();ns+=1
+    print('境でそろえた点',ns)
+for f in glob.glob(out+'/meshes/sw_rails/*_tracks_rl_[0-9]*.*'):
+    if not DEP or re.search(r'_(25|26)_8_tracks',f): os.remove(f)   # 前に作った分を残さない
 os.makedirs('/tmp/rl',exist_ok=True);json.dump({f'{t[0]}_{t[1]}':d['lines'] for t,d in T.items()},open('/tmp/rl.json','w'));print(subprocess.run(['node','--max-old-space-size=5000','/home/claude/yk/relay.mjs','/tmp/rl.json','/tmp/rl'],capture_output=True,text=True).stdout[:160])
 F={os.path.basename(f):f for b in('/home/claude/mod',out) for f in glob.glob(b+'/data/tiles/*.xml')};n3=0
 for t in sorted(set(T)|{tuple(map(int,re.search(r'_(\d+)_(\d+)\.xml',f).groups())) for f in F if '<track ' in open(F[f],errors='replace').read()}):
+    if DEP and t not in TS: continue
     nm=f'arid_island_{t[0]}_{t[1]}';fn=nm+'.xml'
     src=F.get(fn) or f'/home/claude/rom/data/tiles/{fn}';s=open(src).read()
     s=re.sub(r'[\t ]*<(mesh|physics_mesh) id="[^"]*" file_name="meshes/sw_rails/[^"]*?(?:tracks_|_swt\d+)[^"]*"[^>]*>[\s\S]*?</\1>[\t ]*\r?\n?','',s)

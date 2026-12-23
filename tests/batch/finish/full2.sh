@@ -17,9 +17,11 @@ s=open('/home/claude/out_dep/data/tiles/arid_island_26_8.xml').read();I=dict(mes
 for m in re.finditer(r'[\t ]*<(mesh|physics_mesh) id="sp_dep2[^"]*"[\s\S]*?</\1>',s): I['meshes' if m[1]=='mesh' else 'physics_meshes'].append(m[0])
 print({k:len(v) for k,v in I.items()});os.makedirs('/home/claude/dep_ins',exist_ok=True);os.system('rm -rf /home/claude/dep_ins/*; cp -r /home/claude/out_dep/meshes /home/claude/dep_ins/');json.dump({'arid_island_26_8':I},open('/home/claude/dep_ins/insert_dep.json','w'))
 P
-for x in "dep_ins sp_dep2 insert_dep" "out_suwa swz insert_suwa" "out_brg swb insert_brg" "out_lake swl insert_lake" "out_stn sws insert_stn" "out_stnT sws insert_stn" "out_stnN sws insert_stn" "out_slv swv insert_slv" "out_riv swg insert_riv" "out_road swk insert_road" "out_front swf insert_front" "out_town swx insert_town" "out_play swy insert_play" "out_coast swq insert_coast" "out_holes swh insert_holes" "out_forest sww insert_forest"; do set -- $x; [ -f ../$1/$3.json ] && python3 apply.py ../$1 ../out5 $2 $3.json; done
+for x in "dep_ins sp_dep2 insert_dep" "out_suwa swz insert_suwa" "out_brg swb insert_brg" "out_lake swl insert_lake" "out_stn sws insert_stn" "out_stnT sws insert_stn" "out_stnN sws insert_stn" "out_slv swv insert_slv" "out_riv swg insert_riv" "out_riv2 swu insert_riv" "out_road swk insert_road" "out_front swf insert_front" "out_town swx insert_town" "out_play swy insert_play" "out_coast swq insert_coast" "out_holes swh insert_holes" "out_forest sww insert_forest"; do set -- $x; [ -f ../$1/$3.json ] && python3 apply.py ../$1 ../out5 $2 $3.json; done
 python3 fix26.py
 python3 ../town/pave.py /home/claude/out5
 python3 ../town/caps.py /home/claude/out5 && python3 apply.py ../out_caps ../out5 sxc insert_caps.json
+python3 ../fix/curtain.py /home/claude/out5 && python3 apply.py ../out_curt ../out5 sxk insert_curt.json
 python3 unpole.py /home/claude/out5
 python3 light.py /home/claude/out5
+HO=/home/claude/fix/H2.npy python3 ../fix/grid.py /home/claude/out4_r1 | tail -1; python3 ../fix/recol.py /home/claude/out5; python3 ../fix/cross.py /home/claude/out5
