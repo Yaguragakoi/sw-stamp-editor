@@ -32,7 +32,7 @@ CF=[conifer() for _ in range(8)];LF=[leafy(c) for c in((96,130,66),(84,120,62),(
 PADW=np.load('/home/claude/yk/padw.npy')
 def frees(p,a,b,c):
     i=np.clip(((p+1000)/5).astype(int),0,None);return ~PADW[np.minimum(i[:,1],PADW.shape[0]-1),np.minimum(i[:,0],PADW.shape[1]-1)]& (KR.query(p)[0]>a)&(KP.query(p)[0]>b)&(KO.query(p)[0]>c)
-INS={};tot=0;nt=0;os.makedirs(OUTD+'/meshes/sw_forest',exist_ok=True);CAP=330
+INS={};tot=0;nt=0;os.makedirs(OUTD+'/meshes/sw_forest',exist_ok=True);CAP=330;ICAP=900;TI={};ni=0
 for X,Y in shore.tiles:
     if (X,Y)==(28,7): continue   # 滑走路（元からある）
     R_=shore.ref(X,Y)
@@ -48,9 +48,15 @@ for X,Y in shore.tiles:
     dv,iv=KA.query(w);riv=dv-RW[iv]
     ok=frees(w,11,30,16)&(riv>7);p,h,sl,k,w,riv=[a[ok] for a in(p,h,sl,k,w,riv)]
     if not len(p): continue
+    p0,h0,sl0,w0=p,h,sl,w
     N1=.65*noise(w,170.)+.35*noise(w+5000,55.);hill=np.clip((h-14)/30,0,1)*.6+np.clip((sl-.12)/.3,0,1)*.4
     pr=np.where(N1>.735-.15*hill,.62+.2*hill,.012);sak=(riv<17)&(noise(w+9000,90.)>.62);pr=np.where(sak,.55,pr)
     u=rng.random(len(p))<pr;p,h,sl,k,w,sak,hill=[a[u] for a in(p,h,sl,k,w,sak,hill)]
+    # 針葉樹：ゲーム標準のもみの木（タイルの _instances.xml に置く。メッシュの容量がいらない）
+    hl=np.clip((h0-14)/30,0,1)*.6+np.clip((sl0-.12)/.3,0,1)*.4;nz=.6*noise(w0+7000,140.)+.4*noise(w0+1500,48.);far=frees(w0,15,34,20)&(KR.query(w0)[0]<900)
+    pi=np.where(nz+hl*.42>.78,.5+.3*hl,.015*hl);ui=far&(rng.random(len(p0))<pi);ix=np.where(ui)[0]
+    if len(ix)>ICAP: ix=rng.choice(ix,ICAP,replace=False)
+    TI[f'arid_island_{X}_{Y}']=[(p0[i][0],h0[i]-.12,p0[i][1],rng.uniform(.72,1.28)) for i in ix];ni+=len(ix)
     if len(p)>CAP:
         # 多すぎるときは、まとまりを残して間引く
         q=noise(w+3000,120.)+rng.random(len(p))*.35;u=np.argsort(-q)[:CAP];p,h,sl,k,w,sak,hill=[a[u] for a in(p,h,sl,k,w,sak,hill)]
@@ -58,9 +64,12 @@ for X,Y in shore.tiles:
     V=[];VC=[]
     con=noise(w+7000,140.)+hill*.5+rng.random(len(p))*.25>.78
     for q,y,s_,kk,c_ in zip(p,h,sak,k,con):
-        A,B_=(SK[rng.integers(3)] if s_ else CF[rng.integers(8)] if c_ else LF[rng.integers(6)]);z=rng.uniform(4.2,5.6) if s_ else rng.uniform(7,12) if c_ else rng.uniform(5.2,8.6);a=rng.uniform(0,6.28);c,s2=math.cos(a),math.sin(a);t=A*z
+        A,B_=(SK[rng.integers(3)] if s_ else CF[rng.integers(8)] if c_ and rng.random()<.4 else LF[rng.integers(6)]);z=rng.uniform(4.2,5.6) if s_ else rng.uniform(7,12) if c_ else rng.uniform(5.2,8.6);a=rng.uniform(0,6.28);c,s2=math.cos(a),math.sin(a);t=A*z
         V.append(np.stack([t[...,0]*c-t[...,2]*s2+q[0],np.where(A[...,1]<0,-1.6,t[...,1])+y-.15,t[...,0]*s2+t[...,2]*c+q[1]],-1));VC.append(B_*rng.uniform(.9,1.08))
     P=np.concatenate(V);C=np.clip(np.concatenate(VC),0,255).astype(np.uint8);t=f'arid_island_{X}_{Y}';L=[]
     for q,t0 in enumerate(range(0,len(P),21840)): f=f'meshes/sw_forest/{t}_w1_{q}.mesh';geo.write_mesh(P[t0:t0+21840],C[t0:t0+21840],OUTD+'/'+f);L.append(f'\t\t<mesh id="sww_w1_{q}" file_name="{f}">\n\t\t\t<transform/>\n\t\t</mesh>')
     INS[t]=dict(meshes=L);tot+=len(P);nt+=len(p)
-json.dump(INS,open(OUTD+'/insert_forest.json','w'));print('タイル',len(INS),'木',nt,'三角形',tot)
+json.dump(INS,open(OUTD+'/insert_forest.json','w'));os.makedirs(OUTD+'/inst',exist_ok=True)
+for t,L_ in TI.items():
+    if L_: open(f'{OUTD}/inst/{t}_instances.xml','w').write('<?xml version="1.0" encoding="UTF-8"?>\n<Trees>\n'+''.join(f'\t<T>\n\t\t<p x="{a:.2f}" y="{b:.2f}" z="{c:.2f}" w="{d:.4f}"/>\n\t</T>\n' for a,b,c,d in L_)+'</Trees>\n')
+print('標準のもみの木',ni,'タイル',sum(bool(v) for v in TI.values()));print('タイル',len(INS),'木',nt,'三角形',tot)

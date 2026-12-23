@@ -172,4 +172,4 @@ def choose():
     pickle.dump(SEL,open('/home/claude/road/parksel.pkl','wb'));return SEL
 def hold(p,q,sd,kind): p.gap.append((q,sd,ext(kind)));_BG.append(p.at(q,sd*((9. if kind[:3]=='exp' else p.W)+16)))
 def parks():
-    for i,q,sd,kind,n,en in pickle.load(open('/home/claude/road/parksel.pkl','rb')): lot(ALL[i],q,sd,kind,n,en)
+    for i,q,sd,kind,n,en in pickle.load(open('/home/claude/road/parksel.pkl','rb')): lot([o for o in ALL if not getattr(o,'added',False)][i],q,sd,kind,n,en)

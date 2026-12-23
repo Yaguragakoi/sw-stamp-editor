@@ -20,7 +20,7 @@ for p in ALL:
     P.append(p.at(q[~t]));Y.append(p.h(q[~t]));Wd.append(wid(p,q[~t]))
 if os.path.exists('/home/claude/road/parksel.pkl'):   # 駐車場の敷地も平らに
     for i,q0,sd,kind,*_ in pickle.load(open('/home/claude/road/parksel.pkl','rb')):
-        p=ALL[i];w0=9. if kind[:3]=='exp' else float(p.W);from pageo import area as _ar;U_,V_=_ar(kind,w0,2.);U_=U_*sd;P.append(p.at(q0+U_,sd*V_));Y.append(p.h(q0+U_));Wd.append(np.full(len(U_),1.5))
+        p=[o for o in ALL if not getattr(o,'added',False)][i];w0=9. if kind[:3]=='exp' else float(p.W);from pageo import area as _ar;U_,V_=_ar(kind,w0,2.);U_=U_*sd;P.append(p.at(q0+U_,sd*V_));Y.append(p.h(q0+U_));Wd.append(np.full(len(U_),1.5))
 P=np.concatenate(P);Y=np.concatenate(Y);Wd=np.concatenate(Wd);TR=cKDTree(P);SL=1.15
 def field(x):
     d,i=TR.query(x,k=14,distance_upper_bound=120);ok=~np.isinf(d);i=np.minimum(i,len(P)-1);e=np.where(ok,d,1e9)-Wd[i]-.9;return (Y[i]-.12+np.maximum(0,e)/SL).min(1),e.min(1)

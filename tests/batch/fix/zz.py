@@ -1,7 +1,7 @@
 import sys,os,json;os.environ['OUT4']='/home/claude/out4_r1/';sys.path[:0]=['/home/claude/road','/home/claude/yk','/home/claude/shin'];os.chdir('/home/claude/road');sys.argv=['x']
 from fin import *
 import solve as SV
-TC=json.load(open('/home/claude/fix/touch.json'))+[[25,8],[26,8]]
+TC=json.load(open(os.environ["TJ"] if "TJ" in os.environ else "/home/claude/fix/touch.json"))+([] if "TJ" in os.environ else [[25,8],[26,8]])
 Z0={}
 for k in TC:
     f=f'/home/claude/road/z/{k[0]}_{k[1]}.npy';f0=f'/tmp/z_bak/{k[0]}_{k[1]}.npy';Z0[tuple(k)]=np.load(f0) if os.path.exists(f0) else None

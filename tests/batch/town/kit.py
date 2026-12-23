@@ -45,14 +45,21 @@ WALL=[(232,226,212),(222,214,198),(240,238,232),(206,200,188),(214,206,186),(196
 ROOF=[(64,68,76),(78,72,68),(92,76,66),(54,62,72),(110,72,58),(84,92,100),(70,84,92),(120,84,62)]
 GLS=(76,104,122);GLN=(236,220,160);CONC=(172,170,164);ASP=(78,80,84);WHT=(236,236,230)
 BRT=[(206,64,54),(38,110,176),(232,170,44),(48,138,88),(140,70,130),(226,112,48),(60,64,72)]
+def wpane(l,f,a,b,y0,y1,p,c,fr=(226,224,216),bar=True,t=.07):
+    """窓：枠＋ガラス＋まんなかの桟"""
+    s=-1 if f in'sw' else 1;l.pane(f,a-t,b+t,y0-t,y1+t,p+s*.04,fr);l.pane(f,a,b,y0,y1,p+s*.075,c)
+    if bar and b-a>.95: m=(a+b)/2;l.pane(f,m-.03,m+.03,y0,y1,p+s*.095,fr)
 def win(l,r,f,a,b,y0,y1,p,n,c=None,w=.62,lit=.12):
-    """帯を n 枚の窓に"""
-    s=(b-a)/n;e={'s':-.04,'n':.04,'e':.04,'w':-.04}[f]
-    for i in range(n): m=a+s*(i+.5);l.pane(f,m-s*w/2,m+s*w/2,y0,y1,p+e,c or (GLN if r.random()<lit else GLS))
+    """帯を n 枚の窓に（枠つき）"""
+    s=(b-a)/n;q=c is not None and sum(c)<240;fr=(70,72,76) if q else (226,224,216) if r.random()<.7 else (120,112,104)
+    for i in range(n): m=a+s*(i+.5);wpane(l,f,m-s*w/2,m+s*w/2,y0,y1,p,c or (GLN if r.random()<lit else GLS),fr,s*w<2.6)
+def ac(l,x,y,z,s=-1): l.box(x-.4,x+.4,y,y+.56,min(z,z+s*.3),max(z,z+s*.3),(214,214,208),False,'tnsew');l.pane('s' if s<0 else 'n',x-.3,x+.12,y+.08,y+.48,z+s*.32,(110,112,112))
 def tree(l,r,x,z,y,h,col=(92,128,66),low=False):
-    g=r.uniform(.9,1.1);l.box(x-.12,x+.12,y-.3,y+h*.45,z-.12,z+.12,(98,78,58),False,'nsew');c=sh(col,g);k=5;a0=r.uniform(0,6);R=h*.3
-    P=[(x+R*math.cos(a0+i*2*math.pi/k),y+h*.55,z+R*math.sin(a0+i*2*math.pi/k)) for i in range(k)];t=(x,y+h,z);b=(x,y+h*.34,z)
-    for i in range(k): p,q=P[i],P[(i+1)%k];w=(p[0]+q[0]-2*x,.8,p[2]+q[2]-2*z);l.tri(p,q,t,sh(c,1.04+.08*(i%2)),w);l.tri(p,q,b,sh(c,.72),(w[0],-1,w[2]))
+    g=r.uniform(.9,1.1);l.box(x-.12,x+.12,y-.3,y+h*.45,z-.12,z+.12,(98,78,58),False,'nsew');c=sh(col,g);k=6;a0=r.uniform(0,6);R=h*.31
+    q=lambda f,rr,o:[(x+R*rr*r.uniform(.88,1.12)*math.cos(a0+(i+o)*2*math.pi/k),y+h*f+r.uniform(-.03,.03)*h,z+R*rr*r.uniform(.88,1.12)*math.sin(a0+(i+o)*2*math.pi/k)) for i in range(k)]
+    A,B=q(.52,1.,0),q(.78,.72,.5);t=(x,y+h,z);b=(x,y+h*.33,z);w=lambda *v:(sum(e[0] for e in v)/len(v)-x,sum(e[1] for e in v)/len(v)-y-h*.62,sum(e[2] for e in v)/len(v)-z)
+    for i in range(k):
+        n=(i+1)%k;l.tri(A[i],A[n],B[i],sh(c,.92+.05*(i%2)),w(A[i],A[n],B[i]));l.tri(A[n],B[n],B[i],sh(c,1.+.04*(i%2)),w(A[n],B[n],B[i]));l.tri(B[i],B[n],t,sh(c,1.08+.04*(i%2)),w(B[i],B[n],t));l.tri(A[i],A[n],b,sh(c,.7),(w(A[i],A[n],b)[0],-1,w(A[i],A[n],b)[2]))
 def pinecone(l,r,x,z,y,h,col=(58,92,56)):
     l.box(x-.12,x+.12,y-.3,y+h*.3,z-.12,z+.12,(92,74,56),False,'nsew');k=5
     for lo,hi,R in((.22,.72,.24),(.5,1.,.17)):
@@ -60,12 +67,22 @@ def pinecone(l,r,x,z,y,h,col=(58,92,56)):
         for i in range(k): p,q=P[i],P[(i+1)%k];l.tri(p,q,(x,y+h*hi,z),sh(col,.95+.1*(i%2)),(p[0]+q[0]-2*x,.6,p[2]+q[2]-2*z))
 CAR=[(236,236,234),(190,194,198),(48,52,58),(150,40,40),(50,84,140),(214,206,190),(90,110,96)]
 def car(l,r,x,z,ax='z',y=0.,kei=None):
-    """飾りの車（当たり判定つき・小さな箱ふたつ）"""
-    c=CAR[r.integers(7)];kei=r.random()<.4 if kei is None else kei;h,w=(1.7,.74) if kei else (2.15,.86);H=1.65 if kei else 1.42
-    def b(a0,a1,u,y0,y1,c,hit,top=None,f='tnsew'):
-        if ax=='z': l.box(x-u,x+u,y+y0,y+y1,z+a0,z+a1,c,hit,f,top)
-        else: l.box(x+a0,x+a1,y+y0,y+y1,z-u,z+u,c,hit,f,top)
-    b(-h,h,w,.28,.86,c,True);b(-h*.72,h*.5,w*.9,.86,H,(58,72,84),True,c);b(-h*.66,-h*.66+.6,w*1.02,0,.5,(32,32,34),False,None,'nsew');b(h*.5,h*.5+.6,w*1.02,0,.5,(32,32,34),False,None,'nsew')
+    """飾りの車：すぼんだ窓まわり・丸い車輪・灯火（当たり判定は箱ひとつ）"""
+    c=CAR[r.integers(7)];kei=r.random()<.4 if kei is None else kei;h,w=(1.7,.74) if kei else (2.2,.87);H=1.66 if kei else 1.44;m=.86 if not kei else .98
+    P=(lambda a,u,q:(x+u,y+q,z+a)) if ax=='z' else (lambda a,u,q:(x+a,y+q,z+u));N=(lambda a,u,q:(u,q,a)) if ax=='z' else (lambda a,u,q:(a,q,u))
+    def Q(A,B,C_,D,col,n): l.quad(P(*A),P(*B),P(*C_),P(*D),col,N(*n))
+    g=(50,62,74);b0=.3;k=.93;f0,f1,r1,r0=(-h*.42,-h*.12,h*.52,h*.8) if not kei else (-h*.62,-h*.36,h*.86,h*.96)
+    for s in(-1,1):
+        Q((-h,s*w*k,b0),(h,s*w*k,b0),(h,s*w*k,m-.05),(-h,s*w*k,m-.1),c,(0,s,0));Q((-h,s*w*k,m-.1),(h,s*w*k,m-.05),(h*.97,s*w*.9,m),(-h*.97,s*w*.9,m-.04),sh(c,1.05),(0,s,.6))
+        Q((f0,s*w*.9,m),(r0,s*w*.9,m),(r1,s*w*.74,H-.04),(f1,s*w*.74,H-.04),g,(0,s,.25));Q((h*.12,s*w*.905,m),(h*.12+.09,s*w*.905,m),(h*.12+.09,s*w*.755,H-.04),(h*.12,s*w*.755,H-.04),c,(0,s,.25))
+        for a in(-h*.62,h*.62):
+            R=.31;K=8;V=[(R*math.cos(t*2*math.pi/K),R*math.sin(t*2*math.pi/K)) for t in range(K)]
+            for t in range(K): p,q=V[t],V[(t+1)%K];l.tri(P(a,s*(w*k+.03),R),P(a+p[0],s*(w*k+.03),R+p[1]),P(a+q[0],s*(w*k+.03),R+q[1]),(34,34,36) if t%2 else (66,68,72),N(0,s,0))
+        Q((-h-.02,s*w*.5,.55),(-h-.02,s*w*.86,.55),(-h-.02,s*w*.86,.72),(-h-.02,s*w*.5,.72),(246,244,226),(-1,0,0));Q((h+.02,s*w*.55,.6),(h+.02,s*w*.88,.6),(h+.02,s*w*.88,.78),(h+.02,s*w*.55,.78),(190,40,36),(1,0,0))
+    Q((-h,-w*k,b0),(-h,w*k,b0),(-h,w*k,m-.1),(-h,-w*k,m-.1),sh(c,.94),(-1,0,0));Q((h,-w*k,b0),(h,w*k,b0),(h,w*k,m-.05),(h,-w*k,m-.05),sh(c,.94),(1,0,0))
+    Q((-h,-w*k,m-.1),(-h,w*k,m-.1),(-h*.97,w*.9,m-.04),(-h*.97,-w*.9,m-.04),sh(c,1.02),(-.6,0,1));Q((-h*.97,-w*.9,m-.04),(-h*.97,w*.9,m-.04),(f0,w*.9,m),(f0,-w*.9,m),sh(c,1.08),(0,0,1));Q((r0,-w*.9,m),(r0,w*.9,m),(h*.97,w*.9,m),(h*.97,-w*.9,m),sh(c,1.08),(0,0,1));Q((h,-w*k,m-.05),(h,w*k,m-.05),(h*.97,w*.9,m),(h*.97,-w*.9,m),sh(c,1.02),(.6,0,1));Q((f0,-w*.9,m),(f0,w*.9,m),(f1,w*.74,H-.04),(f1,-w*.74,H-.04),g,(-1,0,.5));Q((r0,-w*.9,m),(r0,w*.9,m),(r1,w*.74,H-.04),(r1,-w*.74,H-.04),g,(1,0,.5));Q((f1,-w*.76,H),(f1,w*.76,H),(r1,w*.76,H),(r1,-w*.76,H),c,(0,0,1))
+    if ax=='z': geo.box(l.P,x-w,x+w,y,y+H,z-h,z+h,c,'tnsew')
+    else: geo.box(l.P,x-h,x+h,y,y+H,z-w,z+w,c,'tnsew')
 def gable(l,x0,x1,z0,z1,y,h,c,wc,o=.45,ax='x'):
     if ax=='x':
         m=(z0+z1)/2;a,b=(x0-o,x1+o)
@@ -101,9 +118,14 @@ def house(l,r,old=False):
         y=1.1+2.8*f
         for q in(-w1*.55,w1*.5):
             if f==0 and abs(q-dx)<1.5: continue
-            l.pane('s',q-.8,q+.8,y,y+1.15,s-.04,GLN if r.random()<.15 else GLS)
+            wpane(l,'s',q-.8,q+.8,y,y+1.15,s,GLN if r.random()<.15 else GLS,(214,208,196) if not old else (96,76,60))
         win(l,r,'n',-w1+.5,w1-.5,y,y+1.,s+d,2,w=.45);win(l,r,'e',s+.5,s+d-.5,y,y+1.,w1,2,w=.36);win(l,r,'w',s+.5,s+d-.5,y,y+1.,-w1,1,w=.2)
     if F==2 and r.random()<.6: l.box(-w1*.9,-w1*.1,2.85,3.75,s-.95,s-.88,sh(wc,.9),False);l.box(-w1*.9,-w1*.1,2.75,2.88,s-.95,s,CONC,False,'tbsew')
+    dp=sh(wc,.72)
+    for a in(-w1-.02,w1+.02): l.box(a-.05,a+.05,.25,H,s-.09,s-.01,dp,False,'nsew')
+    l.box(-w1-.03,w1+.03,.25,.6,s-.03,s+d+.03,(150,146,140),False,'nsew');ac(l,r.uniform(-w1+.8,w1-.8),.3,s+d+.1,1)
+    if k<.93 and r.random()<.5: ax_=r.uniform(-1.5,1.5);az=s+d/2;l.beam((ax_,H+1.2,az),(ax_,H+3.2,az),.05,(170,172,174));[l.beam((ax_-.5,H+3.1-g*.25,az-.3+g*.2),(ax_+.5,H+3.1-g*.25,az-.3+g*.2),.03,(170,172,174)) for g in(0,1,2)]
+    l.box(dx+.62,dx+.76,1.7,1.95,s-.12,s,(250,232,180),False,'tbsew')
     q=r.random()
     if q<.35: car(l,r,w1+1.5,s+1.2);W=w/2+2.6
     else: W=w/2+.7
@@ -129,7 +151,8 @@ def shop(l,r,F=None,name=None):
     l.box(-w1+.2,w1-.2,3.05,3.95,.22,.4,WHT if r.random()<.5 else sh(c,1.),False);lc=l.V.C[-1]
     t=name or SHOP[r.integers(len(SHOP))];l.text(t,0,3.5,.19,.72,(40,40,44) if lc==WHT else WHT,'s',mx=w-1.2)
     for f in range(1,F): y=4.2+3.*(f-1);win(l,r,'s',-w1+.4,w1-.4,y,y+1.4,.4,3)
-    win(l,r,'n',-w1+.4,w1-.4,1.2,2.4,.4+d,2);l.box(w1-1.6,w1-.5,H,H+1.,3,4.2,(196,198,198),False)
+    win(l,r,'n',-w1+.4,w1-.4,1.2,2.4,.4+d,2);l.box(w1-1.6,w1-.5,H,H+1.,3,4.2,(196,198,198),False);[ac(l,-w1+1.1+1.3*g,H+.02,6.5) for g in range(2)];l.box(-w1+.06,-w1+.16,.12,H,.3,.4,sh(wc,.7),False,'nsew');l.box(-w1+.3,w1-.3,.12,.3,.3,.4,(90,90,92),False,'ts')
+    for a in(-w1*.5,w1*.5): l.box(a-.04,a+.04,.25,2.4,.3,.36,(90,92,96),False,'nsew')
     return w1+.1,w1+.1,10.6
 def zak(l,r,F=None):
     w=r.uniform(6.6,9.2);w1=w/2;d=r.uniform(11,14);F=F or int(r.integers(4,9));H=3.6+3.1*(F-1)+.4;wc=[(206,204,198),(180,176,168),(222,218,208),(150,128,112),(196,206,210),(168,150,134)][r.integers(6)];base(l,-w1,w1,.6,.6+d,y=.12);l.box(-w1,w1,.12,H,.6,.6+d,wc,top=(140,140,138));c=BRT[r.integers(len(BRT))]
@@ -140,6 +163,8 @@ def zak(l,r,F=None):
         else: win(l,r,'s',-w1+.3,w1-.3,y,y+1.6,.6,3,w=.8,lit=.2)
         win(l,r,'n',-w1+.5,w1-.5,y,y+1.3,.6+d,2,w=.5)
     for f in range(1,F,2): win(l,r,'e',2,d-1,4.4+3.1*(f-1),5.6+3.1*(f-1),w1,2,w=.3)
+    for f in range(1,F): l.box(-w1-.02,w1+.02,3.72+3.1*(f-1)+.05,3.72+3.1*(f-1)+.2,.55,.62,sh(wc,.8),False,'tbs');(f%2 and ac(l,-w1+1.2,3.9+3.1*(f-1),.6+d,1))
+    l.box(-w1,w1,H,H+.7,.6,.75,sh(wc,.93),False,'tns');[l.box(a,a+.12*(1 if a<0 else -1) if 0 else a+.12,H,H+.7,.6,.6+d,sh(wc,.93),False,'tew') for a in(-w1,w1-.12)]
     c2=BRT[r.integers(len(BRT))];n=min(F-1,4);l.box(w1-.1-.9,w1-.1,4.2,4.2+2.3*n/1.4,-.5,.5,c2,False)
     t=['カラオケ','ホテル','英会話','焼肉','マンガ','サウナ','占い','麻雀','歯科'][r.integers(9)];h=min(1.,2.3*n/1.4/(len(t)*1.05)*.92)
     for z_,f in((-.53,'s'),): l.text(t,w1-.55,4.2+2.3*n/2.8,z_,h*.8,WHT,f,True)
@@ -161,6 +186,9 @@ def office(l,r,F=None,w=None):
         else:
             n=max(3,int((b-a)/3.4))
             for k in range(1,F): y=4.4+fh*(k-1)+.9;win(l,r,f,a+.4,b-.4,y,y+1.7,p,n,None if r.random()<.0 else gc,w=.66)
+    [l.box(a,b_,H,H+1.,c0,c1,sh(wc,1.02),False,'tnsew') for a,b_,c0,c1 in((-w1,w1,z0,z0+.3),(-w1,w1,z0+d-.3,z0+d),(-w1,-w1+.3,z0+.3,z0+d-.3),(w1-.3,w1,z0+.3,z0+d-.3))];[l.box(a,a+1.8,H,H+1.5,z0+d-2.7,z0+d-1.2,(196,198,198),False) for a in np.arange(-w1+1,w1-2.5,2.6)]
+    if st in(1,2): [l.box(-w1-.12,w1+.12,4.4+fh*(k-1)-.12,4.4+fh*(k-1)+.12,z0-.12,z0+d+.12,sh(wc,.9),False,'tbnsew') for k in range(1,F,1 if st==1 else 2)]
+    [l.box(a-.12,a+.12,.1,3.7,z0-.16,z0,sh(wc,.85),False,'nsew') for a in np.linspace(-w1+.6,w1-.6,max(3,int(w/3.2)))];l.pane('s',-1.6,1.6,.15,2.8,z0-.09,(150,184,196))
     l.box(-w1*.5,w1*.4,H,H+2.8,z0+4,z0+d-3,sh(wc,.88),False);l.box(-2.4,2.4,3.3,3.5,.4,z0,(120,124,128),False,'tbsew')
     if r.random()<.6: t=['銀行','証券','保険','物産','製作所','電機','新聞','放送','本社','商事'][r.integers(10)];l.text(t,0,H-.0+1.5 if False else H-1.4 if st!=2 else H-.9,z0-.12,1.5,WHT if sum(wc)<480 else (40,60,100),'s',mx=w*.6)
     return w1+.6,w1+.6,z0+d+1
@@ -171,6 +199,8 @@ def mansion(l,r,F=None):
         if k: l.box(-w1,w1,y-.25,y+.95,z0-1.35,z0-1.2,sh(wc,1.06),False,'tns');l.quad((-w1,y-.25,z0-1.3),(w1,y-.25,z0-1.3),(w1,y-.25,z0),(-w1,y-.25,z0),CONC,(0,-1,0))
         l.pane('n',-w1+.3,w1-.3,y+.95,y+2.1,z0+d+.04,(110,112,112));l.pane('n',-w1,w1,y-.2,y+.85,z0+d+.06,sh(wc,1.05))
     for i in range(n+1): x=-w1+s*i;l.box(x-.1,x+.1,.1,H-.2,z0-1.35,z0,sh(wc,.95),False,'sew')
+    for i in range(n):
+        for k in range(F): x=-w1+s*(i+.5);y=fh*k+.35;l.pane('s',x-s*.36,x-s*.36+.08,y+.1,y+2.2,z0-.07,(226,226,220));l.pane('s',x-.04,x+.04,y+.1,y+2.2,z0-.07,(226,226,220));(k and (i+k)%2==0 and ac(l,x+s*.3,y-.2,z0-.5));l.pane('n',x-.45,x+.45,y-.1,y+2.,z0+d+.09,(130,96,74) if i%2 else (96,110,120))
     l.box(-2.2,2.2,.1,H+2.4,z0+d,z0+d+3,sh(wc,.92),True);l.cyl(w1*.5,z0+5,1.3,H+.4,H+2.4,(206,206,200),8)
     for x in np.arange(-w1+1,w1,3.2): l.box(x-1.3,x+1.3,-.3,.7,.4,1.1,(88,118,66),False)
     return w1+.8,w1+.8,z0+d+3.6

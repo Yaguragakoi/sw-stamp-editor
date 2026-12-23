@@ -11,9 +11,11 @@ for q in pickle.load(open('/home/claude/road/park.pkl','rb')): NAME.append((np.a
 for n,c,ez,y in pickle.load(open(T+'mich2.pkl','rb')): NAME.append((np.asarray(c),'Roadside Station '+IE.get(n,n),45))
 for c,ez,y in pickle.load(open(T+'rc.pkl','rb')): NAME.append((np.asarray(c),'Rent-a-Car '+min(SX,key=lambda s:np.hypot(*(s[0]-c)))[1],45))
 for n,c,ez in pickle.load(open(T+'marina.pkl','rb')): NAME.append((np.asarray(c),MA.get(n,n),70))
-for x,z,n,r in((2016,5203,'Kansai Airport',150),(9281,5067,'Chubu Centrair Airport',150),(23885,3760,'Haneda Airport',150),(15058,2155,'Shizuoka Airport',90),(15034,1905,'Launch Site',90),(20552,369,'Oshima Airport',60),(20465,276,'Oshima Port',60),(24053,5245,'Tokyo Rail Yard',90),(23365,4728,'Shinkansen Depot',60),(19481,1723,'Izu-Kogen Rail Yard',60),(13417,7308,'Nakatsugawa Rail Yard',90),(22650,2725,'Kurihama Rail Yard',70),(18515,12216,'Nagano Rail Yard',120),(18605,6605,'Kofu Rail Yard',160),(25857,9300,'Utsunomiya Rail Yard',120),(22054,8861,'Takasaki Rail Yard',120)): NAME.append((np.array([x,z],float),n,r))
+for x,z,n,r in((2016,5203,'Kansai Airport',560),(9170,5000,'Chubu Centrair Airport',290),(23760,3700,'Haneda Airport',330),(15058,2155,'Shizuoka Airport',90),(15034,1905,'Launch Site',90),(20552,369,'Oshima Airport',60),(20465,276,'Oshima Port',60),(24053,5245,'Tokyo Rail Yard',90),(23330,4695,'Shinkansen Depot',90),(19481,1723,'Izu-Kogen Rail Yard',60),(13417,7308,'Nakatsugawa Rail Yard',90),(22650,2725,'Kurihama Rail Yard',70),(18515,12216,'Nagano Rail Yard',120),(18605,6605,'Kofu Rail Yard',160),(25857,9300,'Utsunomiya Rail Yard',120),(22054,8861,'Takasaki Rail Yard',120)): NAME.append((np.array([x,z],float),n,r))
 F={re.search(r'(\d+_\d+)\.xml',f)[1]:f for b in('/home/claude/mod',O) for f in glob.glob(b+'/data/tiles/arid_island_*.xml')}
 B=[];S5=[];L13=[];TX={}
+LM_=(json.load(open('/home/claude/land2/marks.json'))+json.load(open('/home/claude/land2/marks_gyo.json')))
+for q in LM_: NAME.append((np.array([q[4],q[5]]),q[0],45));S5.append(np.array([q[1],q[3]]));L13.append((np.array([q[4],q[5]]),q[0]))
 num=lambda b,k:float((re.search(r'\b'+k+r'="([^"]*)"',b) or [0,0])[1])
 for k,f in F.items():
     s=re.sub(r'[\t ]*<markers id="swm_[^"]*"[\s\S]*?</markers>[\t ]*\r?\n?','',open(f,errors='replace').read());TX[k]=s;c=np.array(center(*map(int,k.split('_'))))
@@ -53,6 +55,10 @@ for k,p in sorted(B,key=lambda b:b[0]):
         kk=k;c=np.array(center(*map(int,k.split('_'))));S5.append(f[[0,2]]);INS[k].append(f'\t\t<markers id="swm_s{n5}" marker_type="5" icon="1">\n\t\t\t<transform 30="{f[0]-c[0]:.3f}" 31="{f[1]+.25:.3f}" 32="{f[2]-c[1]:.3f}"/>\n\t\t</markers>');n5+=1;REP.append((nm,*f.round(1)))
     if not any(np.hypot(*(t[0]-q))<(330 if t[1].startswith('Port') else 120) and (t[1]==nm or t[1].startswith('Port')) for t in L13):
         c=np.array(center(*map(int,k.split('_'))));L13.append((q,nm));INS[k].append(f'\t\t<markers id="swm_n{n13}" marker_type="13" string_data="{nm}" icon="1">\n\t\t\t<transform 30="{q[0]-c[0]:.3f}" 31="{p[1]+14:.3f}" 32="{q[1]-c[1]:.3f}"/>\n\t\t</markers>');n13+=1
+for i,(n,x,y,z,cx,cz) in enumerate((json.load(open('/home/claude/land2/marks.json'))+json.load(open('/home/claude/land2/marks_gyo.json')))):   # 名所（land2/lm.py）
+    k=f'{2+int(x//1000)}_{3+int(z//1000)}';c=np.array(center(*map(int,k.split('_'))))
+    if k not in TX: print('名所のタイルが無い',n,k);continue
+    INS[k].append(f'\t\t<markers id="swm_ls{i}" marker_type="5" icon="1">\n\t\t\t<transform 30="{x-c[0]:.3f}" 31="{y+.25:.3f}" 32="{z-c[1]:.3f}"/>\n\t\t</markers>');INS[k].append(f'\t\t<markers id="swm_ln{i}" marker_type="13" string_data="{n}" icon="1">\n\t\t\t<transform 30="{x-c[0]:.3f}" 31="{y+14:.3f}" 32="{z-c[1]:.3f}"/>\n\t\t</markers>')
 for k in TX:
     L=INS.get(k);f=f'{O}/data/tiles/arid_island_{k}.xml'
     if not L: continue

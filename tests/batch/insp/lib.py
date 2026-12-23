@@ -4,7 +4,7 @@ from ray import meshes;from dem import center;import shore
 sys.argv=_a
 L=ct.CDLL('/home/claude/insp/c.so');L.mk.restype=ct.c_void_p;L.mk.argtypes=[ct.c_void_p,ct.c_int]+[ct.c_double]*5;L.fr.argtypes=[ct.c_void_p];L.tops.argtypes=[ct.c_void_p,ct.c_void_p,ct.c_int,ct.c_void_p];L.segs.argtypes=[ct.c_void_p,ct.c_void_p,ct.c_int,ct.c_void_p]
 L.rast.argtypes=[ct.c_void_p]*3+[ct.c_int]+[ct.c_double]*3+[ct.c_int]*2+[ct.c_void_p]*3
-KN=['real','roads','coast','hw','front','port','shin','rails','town','forest'];CD='/tmp/insp_'
+KN=['real','roads','coast','hw','front','port','shin','rails','town','forest','air','ship','pt','land','land2'];CD='/tmp/insp_'
 def load(out,k,force=False):
     """そのタイルの三角形（世界座標）、色、種類。0,1＝地形"""
     c=CD+os.path.basename(out.rstrip('/'))+f'/{k[0]}_{k[1]}.npz'
