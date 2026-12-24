@@ -151,3 +151,8 @@
 - 線路をまたぐ道の壁（sw_hw の h1）も `fix/clr.py` の対象にした（伊豆救命救急センター道の踏切で壁が線路に出ていた）。
 - final.py の「異常 29」は sw_real の .phys が手元の mod に無いだけ。PC 側にはある。
 - **rom に入れる ZIP**：手元（out5＋mod）は PC の MOD フォルダの一部しか持っていない（data だけで 545 件足りない）。全部入りは PC 側で `make_rom_zip.bat`（`_write` に置く）を動かして作る。
+
+## izu_1224d 修正 1・2（2026-12-24 夜）：遊んで見つかった不具合
+- **作業台の相手（edit_area）が別のタイルだと、E/Q が出た瞬間にゲームが落ちる**（大阪港）。`insp/refs.py` で参照切れを必ず 0 にする。複製の印（_kix など）は `target*` 属性にも付ける → `fix/refsfix.py`。
+- 仕上げの順番：refsfix → kixhill（関空の丘） → stopline（踏切の停止線を左へ） → `insp/xing.py` → xfix（踏切の路面をレールに沿わせる） → treecap（木の底） → `insp/env.py` → clr（カーブの張り出しまで入れてホームを広げる）。検査は `insp/envhit.py`・`insp/poke.py`・`insp/refs.py`。
+- **保存版は out5 とハードリンク**。書くときは必ず unlink してから（前の clr は保存版まで書き換えていた）。荷造りは `coast2/fixpack.py`（渡した ZIP の CRC と比べる）が確実。

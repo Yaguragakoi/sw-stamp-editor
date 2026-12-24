@@ -1,6 +1,12 @@
 # 車両の通り道をあける（仕上げの out5 を直接直す。何度かけてもよい）：ホームの縁は線路の中心から 1.72 m まで押し出し、線路に立つ駅舎の柱と、線路をよこぎるさやの壁は取り除く
 import sys,re,os,glob,struct;sys.path[:0]=['/home/claude/yk','/home/claude/models'];OUT=sys.argv[1].rstrip('/')+'/';sys.argv=['x']
-import numpy as np,geo,dem;from ray import tracks;from dem import center;from scipy.spatial import cKDTree
+import numpy as np,geo,dem
+_wm=geo.write_mesh
+def _w(T,C,p,*a,**k):   # 保存版とハードリンクのことがあるので、消してから書く
+    if os.path.exists(p): os.unlink(p)
+    return _wm(T,C,p,*a,**k)
+geo.write_mesh=_w
+from ray import tracks;from dem import center;from scipy.spatial import cKDTree
 F={}
 for b in('/home/claude/rom/','/home/claude/mod/',OUT):
     for f in glob.glob(b+'data/tiles/arid_island_*.xml'):
@@ -16,7 +22,10 @@ for k,f in F.items():
         if l<.1: continue
         n=max(1,int(np.ceil(l/.5)))
         for i in range(n+1): Q.append(a+(b-a)*i/n);D.append((b-a)[[0,2]]/l)
-Q=np.array(Q);D=np.array(D);KD=cKDTree(Q[:,[0,2]]);R=1.72
+Q=np.array(Q);D=np.array(D);KD=cKDTree(Q[:,[0,2]]);R=1.8
+# カーブで車体が張り出す分（insp/env.py：22 m の車両・台車の間 15 m・半幅 1.5 m）。線路の点ごとに左右の要る幅
+if not os.path.exists('/tmp/env.npz'): os.system('cd /home/claude; python3 insp/env.py '+OUT)
+_z=np.load('/tmp/env.npz');_K=cKDTree(np.c_[_z['Q'],_z['D']*3]);_d,_i=_K.query(np.c_[Q,D*3]);assert _d.max()<.3,_d.max();EX=np.minimum(_z['W'][_i]-1.5,.75);_r=KD.query_ball_point(Q[:,[0,2]],2.);EX=np.array([EX[j][(D[j]@D[a]>.95)&(np.abs(Q[j,1]-Q[a,1])<1)].max(0) for a,j in enumerate(_r)])
 def near(v):
     """線路までの横の距離と、押し出す先（高さが合う線路だけ）"""
     d,i=KD.query(v[:,[0,2]],k=12,distance_upper_bound=4);w=v.copy();best=np.full(len(v),9.)
@@ -28,7 +37,7 @@ def push(v,shin=False):
     w=v.copy()   # 新幹線の駅は車両が大きい（2 階建て）ので、ホームは 2.02 m、屋根など高い所は 2.3 m まで
     for it in range(4):
         d,i=KD.query(w[:,[0,2]],k=1);q=Q[i];t=D[i];n=np.c_[-t[:,1],t[:,0]];h=w[:,1]-q[:,1];off=((w-q)[:,[0,2]]*n).sum(1);a=np.abs(off);al=np.abs(((w-q)[:,[0,2]]*t).sum(1))
-        RR=np.where(h>3.4,2.3,2.02) if shin else np.full(len(h),R);k=(a>.75)&(a<RR)&(h>-1.2)&(h<(8. if shin else 4.6))&(al<.5)
+        ex=EX[i,(off>0).astype(int)];RR=(np.where(h>3.4,2.3,2.02)+ex*1.35) if shin else np.maximum(R,1.72+ex);k=(a>.75)&(a<RR)&(h>-1.2)&(h<(8. if shin else 4.6))&(al<.5)
         if not k.any(): break
         w[k,0]+=(n[:,0]*np.sign(off)*(RR+.005-a))[k];w[k,2]+=(n[:,1]*np.sign(off)*(RR+.005-a))[k]
     return w
@@ -40,6 +49,7 @@ def rphys(p):
 def wphys(L,p):
     b=bytearray(b'phys')+struct.pack('<HH',2,len(L))
     for c in L: b+=struct.pack('<H',len(c));b+=c.astype('<f4').tobytes();b+=struct.pack('<H',0)
+    if os.path.exists(p): os.unlink(p)
     open(p,'wb').write(bytes(b))
 def comps(T):
     v=np.round(T.reshape(-1,3),2);_,ix=np.unique(v,axis=0,return_inverse=True);ix=ix.reshape(-1,3);from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components as cc
