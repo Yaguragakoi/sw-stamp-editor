@@ -1,7 +1,7 @@
 {
  "name": "47N",
- "status": "保留：DOTSの実走待ち。まだ使わない",
- "source": "DOTS 試験予定の座標",
+ "status": "DOTS実機（0b7a60a6）で左右とも通過。採用",
+ "source": "DOTS izu 0b7a60a6",
  "point": "arid_island_15_5:swt1_74",
  "tile": "arid_island_15_5.xml",
  "before": {

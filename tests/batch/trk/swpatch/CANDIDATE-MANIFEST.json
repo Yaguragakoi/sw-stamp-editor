@@ -1,0 +1,165 @@
+{
+ "base": "1225a（写し）に上書き",
+ "candidate_zip_sha256": "89ce204dd949b77467588fc0cb6712a6caa420c630cde63a414ee6872873d460",
+ "files": {
+  "data/tiles/arid_island_10_11.xml": "ded506a438e0535053cbf302693c8433435c7d06989fa1d094861675161509fe",
+  "data/tiles/arid_island_12_10.xml": "275a097b616520164e1c3630f75b959f899ecf7cc1279759195e5e8817db20f2",
+  "data/tiles/arid_island_12_8.xml": "72f30bfaec6f2be9192e520a530f4cb37a53cf6fa4ab6b9193a4750a7b781610",
+  "data/tiles/arid_island_12_9.xml": "60b38786a0c2f9a2b0f1bdf9d2fc6ac30e24ba22549a24772d3ec7b411fff0b7",
+  "data/tiles/arid_island_13_6.xml": "498627afd63da38b3fffca1c0a563a1ff2fb81d6fed3c6ccf2d0447c0572d264",
+  "data/tiles/arid_island_14_5.xml": "b82f8bcc838c3032109674665f90dde11a3b9ae28a8f61fb7952de75480ab3bb",
+  "data/tiles/arid_island_15_10.xml": "3f9d7aa41a6c18c325dac35eda527fc4429eb535165a47fe22e46935b88a8dc2",
+  "data/tiles/arid_island_15_5.xml": "4cbb207b9b1323bbf564586a5a1ac129a8ab39194ff98a8b64af98b4a664294a",
+  "data/tiles/arid_island_18_12.xml": "a1c360bcda89d78e7dbd9dbe2895928c4772dd6a2abb062f30cf6ec494ac01ab",
+  "data/tiles/arid_island_18_13.xml": "6ff7ac481a7836a249f9ec7c125ca3846ca5745fdefb9a4d6593093813a36745",
+  "data/tiles/arid_island_18_6.xml": "533a70219959d542e019a2361c814353a12c95b68cbc374ecea8fea67496a6ef",
+  "data/tiles/arid_island_19_12.xml": "1b9fc2c296fa0c10946e1dca77dcdce2e823652373a1c5a943361ed4c04b5559",
+  "data/tiles/arid_island_20_13.xml": "c520527d0c000bfd1cea7e1ad4fd07dc2d0051b18d6d73e16dcfe209a73bcfe7",
+  "data/tiles/arid_island_20_14.xml": "8df7b5d9c5a9e698d1d225228d3213f432a5dc79865c706bb37c56fbdcc81886",
+  "data/tiles/arid_island_20_15.xml": "4c77a1fc502edc5f627744d2dedce7eb68f98e161357eaa8a5e9e114ceb95ea9",
+  "data/tiles/arid_island_20_3.xml": "2a64a1fcb92a3ecc4aa3bc7822f7f1929705c998ca1c34ee3286c1629b1eb746",
+  "data/tiles/arid_island_20_4.xml": "bb744846b4a27c3f153e1e32c842fbae647e0e4ab6347dbe3ce92d0446de933b",
+  "data/tiles/arid_island_20_6.xml": "a208cbcb7fa405a621919e06bbba0c80c384422d914fe4492b96fbe7187eda2e",
+  "data/tiles/arid_island_20_9.xml": "f0524ad75a53b5e991d0ca0055c272d9c3def0aebbec68cd5d4c46283054b363",
+  "data/tiles/arid_island_21_13.xml": "7e49433291e0d7764d9c284220ab2aa0b59b578c67e2fafaa26ee4918ca6845e",
+  "data/tiles/arid_island_21_4.xml": "18a611a29d297df065e7bf3b87d9a1a9b644f9e701842022877679162c48602f",
+  "data/tiles/arid_island_21_5.xml": "ef6776be896cd9b654d7ba8aba5a65759655110285e5980ea011cfe9096e04bc",
+  "data/tiles/arid_island_21_6.xml": "de02b192d05d11f1fcdde13d2012ec43da6c5d7773a4dd908ef941f5b2267163",
+  "data/tiles/arid_island_22_13.xml": "3f43565fb0a8de6f1e0bdabd579f0140cd85d5e5b46a844db907fe2340994f28",
+  "data/tiles/arid_island_22_6.xml": "c39f7ea707443e1bd41e9f53fa5b970070cdd9281a48dde4f16509ab4dd958de",
+  "data/tiles/arid_island_23_12.xml": "816403518b366b3cad430dcf5cfdfea07981cbaf0386ca63139faaa659d42a9a",
+  "data/tiles/arid_island_23_8.xml": "42451cd311455faa148f977996a854175a17fae607d89a4047abd36a19b224ea",
+  "data/tiles/arid_island_24_11.xml": "c41f4578a5f82c5bf332c3b54a7b5a26ff39f33ed3650aef5830739969ff084c",
+  "data/tiles/arid_island_24_6.xml": "d127bd95cc34447fb47dcbaa9e6473ab09e2ca2c2c2b26402b49bcf3c6a73f4b",
+  "data/tiles/arid_island_24_7.xml": "e754025ef05ca8500291d40e65bf5d9f0b4bb33b8f1f84ba6c56702e198c3465",
+  "data/tiles/arid_island_25_7.xml": "0e97fcde1d0bd8b64e415eff20846c34bda2e45a6ba5aeaaad37312e4ed571a1",
+  "data/tiles/arid_island_25_8.xml": "4f3a9711d7fcfe5a251b15ed39286d213f75cdadd717d4f8db899fc2724b383e",
+  "data/tiles/arid_island_25_9.xml": "2b3727bba95888b7f5c6cce4dffbd66ae43c4939d372b20887830f4593b6ee28",
+  "data/tiles/arid_island_26_10.xml": "ba079f2a7663a82ae855bbf5f2f3a5a76a845310d34ae7d8e4ab605ca15dea5a",
+  "data/tiles/arid_island_26_11.xml": "ed01759ece4635cb88d4f96c330dd48a8e4892491a8e4237b74ced98b749b2aa",
+  "data/tiles/arid_island_26_8.xml": "38784a6c047589179866c0d70a0c09955e2dc808e5fb4608ddadd54e70f38316",
+  "data/tiles/arid_island_27_11.xml": "998aa62fb5afb75d28788cf3d70f9a76c13dafeb5e9f8aa740ff111d5f42c4d7",
+  "data/tiles/arid_island_27_12.xml": "c20196d106a5e66db28cdbe09b60bc4b4a47ff21ab4d92db288accc5618f2ee8",
+  "data/tiles/arid_island_27_13.xml": "4ba61e171459733e6de4ed599b54ccbc18ab866eb1d8fad9ec682b3be99cd134",
+  "data/tiles/arid_island_5_8.xml": "b90cff65df6cea73bc46d7e6c7d4a59f610d427da3f636fb44303089e59fdde2",
+  "data/tiles/arid_island_5_9.xml": "a28895279519200b15ed7be23bd6219edab1ab387bdca0cecef0fba0bad6d40d",
+  "data/tiles/arid_island_6_10.xml": "e0f5abb27483f87b7c1f3f3fd800d59df05de884deba481b834ad1548700cc69",
+  "data/tiles/arid_island_6_9.xml": "e900a52e9de7caa65488864cbc4c8f4d7468f7c0deb49ee979bd68f9aa646ddb",
+  "data/tiles/arid_island_7_10.xml": "fad53aecab98ec258b791c0f39e69a58517dfd5649349c9c27f60b807e20f5b0",
+  "data/tiles/arid_island_7_9.xml": "e93c1e4a1d023f33099a5ba0603c97a6f239bf7a1e441dd1437b0f3323f1b02b",
+  "data/tiles/arid_island_9_10.xml": "2c241e6ae3492f142b8570ef967449891ca86b32a4b14f4a974e41d0557a892b",
+  "data/tiles/arid_island_9_11.xml": "75fb5ec14464c30d8846f2b8a739944d52e46597995cbd26742a6ab7c7337523",
+  "meshes/sw_rails/arid_island_12_9_tracks_rl_2.mesh": "28778ce6ade0a2599ddf343aae49640135ff5406cc6291d2ab8d421d5007c311",
+  "meshes/sw_rails/arid_island_12_9_tracks_rl_3.mesh": "62195611460b3cc5f4778c8450bf84e570751c2db73e1f7d4f8cb68e11df4d20",
+  "meshes/sw_rails/arid_island_15_10_tracks_rl_1.mesh": "a3386666d44537cb58b932b8e4607b739136a686018350bc0786a4ed1c59b2be",
+  "meshes/sw_rails/arid_island_19_12_tracks_rl_1.mesh": "b3eb43d9a5235795eaf3fe611526d82f8fba7b6751a1d69cd3355e6dc2136067",
+  "meshes/sw_rails/arid_island_20_14_tracks_rl_3.mesh": "65a390515abfca0281e3bdea834deba70253b80aa5b9b95e60db4d2b321201a0",
+  "meshes/sw_rails/arid_island_20_15_tracks_rl_1.mesh": "634d31a785da47d9460ed532707b63ab742bab82e6227942ccb9fa02815019e8",
+  "meshes/sw_rails/arid_island_25_8_tracks_rl_1.mesh": "76308556d89ae64fe91c9157d58dde9bf30464968c369cbbfebaf39518ae9332",
+  "meshes/sw_rails/arid_island_25_9_tracks_rl_3.mesh": "45e3bf28f71188f99cb0ce12b3eddce1c35b2de2041781b4336e29de7c33661c",
+  "meshes/sw_rails/arid_island_25_9_tracks_rl_4.mesh": "17b2c312175e14cb12c3f7292c82a14051f7e9c992286823701f7117951c11bd"
+ },
+ "files_in_zip": 56,
+ "overlay_matches_candidate": true,
+ "node_patches": [
+  {
+   "name": "91N",
+   "point": "arid_island_20_3:swt1_5",
+   "node": "swt1_6",
+   "before": [
+    -41.4072,
+    5.07766,
+    475.921
+   ],
+   "after": [
+    -40.92121,
+    5.13283,
+    479.90417
+   ],
+   "max_offset_from_old_line_m": 0.079,
+   "evidence": "DOTS izu_align_trial_3cd90709",
+   "tile": "arid_island_20_3.xml",
+   "tile_sha256_fix8": "742575a69380b5ed06ae7cc96fd32b7ad09dee6f8b278b61e43f8bf289ae26ea",
+   "tile_sha256_1225a": "c226b3613d640ac84a7f2384bf2fff9a001c18092f8fd22e302ca54548429e1c",
+   "tile_sha256_candidate": "2a64a1fcb92a3ecc4aa3bc7822f7f1929705c998ca1c34ee3286c1629b1eb746"
+  },
+  {
+   "name": "178N",
+   "point": "arid_island_25_7:swt1_2",
+   "node": "swt1_1",
+   "before": [
+    -485.936,
+    4.0,
+    -316.705
+   ],
+   "after": [
+    -482.7068,
+    4.0,
+    -314.42239
+   ],
+   "max_offset_from_old_line_m": 0.043,
+   "evidence": "DOTS izu_align_trial_3cd90709",
+   "tile": "arid_island_25_7.xml",
+   "tile_sha256_fix8": "3a06b7c948d47c210d7b6916072608c22d9c22c9b528ea5f40673bddf5d9f423",
+   "tile_sha256_1225a": "bdf335b0cbdeb809930fe1b11084fabff8fbd8cd38ba1d564f12faf18d6be8c0",
+   "tile_sha256_candidate": "0e97fcde1d0bd8b64e415eff20846c34bda2e45a6ba5aeaaad37312e4ed571a1"
+  },
+  {
+   "name": "208N",
+   "point": "arid_island_25_8:swt1_387",
+   "node": "swt1_595",
+   "before": [
+    130.532,
+    6.48774,
+    -192.517
+   ],
+   "after": [
+    139.803,
+    6.4811,
+    -192.50999
+   ],
+   "max_offset_from_old_line_m": 0.01,
+   "evidence": "DOTS izu 6002d398",
+   "tile": "arid_island_25_8.xml",
+   "tile_sha256_fix8": "f35e64a4530c0e449137892aa5dda27873b2956cbfbbc5d1c3b0b220dad28806",
+   "tile_sha256_1225a": "c33a210e3648d6d84965e5ade09afcd5c3cbb239005c8808726325d14696b537",
+   "tile_sha256_candidate": "4f3a9711d7fcfe5a251b15ed39286d213f75cdadd717d4f8db899fc2724b383e"
+  },
+  {
+   "name": "47N",
+   "point": "arid_island_15_5:swt1_74",
+   "node": "swt1_100",
+   "before": [
+    -387.196,
+    4.0,
+    324.204
+   ],
+   "after": [
+    -400.21569,
+    4.0,
+    325.99852
+   ],
+   "max_offset_from_old_line_m": 0.032,
+   "evidence": "DOTS izu 0b7a60a6",
+   "tile": "arid_island_15_5.xml",
+   "tile_sha256_fix8": "15533c0e599a58b076d985bf8e939910f96290d187a9316931a07eaf14f28deb",
+   "tile_sha256_1225a": "fbb66b231c6c988cc8ddaf518bd4c0975e5b36f0874ef9c98fb2f5d3ef162e1c",
+   "tile_sha256_candidate": "4cbb207b9b1323bbf564586a5a1ac129a8ab39194ff98a8b64af98b4a664294a"
+  }
+ ],
+ "meshes": {
+  "used_in_candidate": 3293,
+  "existing_in_fix8": 3244,
+  "changed_from_fix8": 40,
+  "new_since_fix8": 49,
+  "changed_by_folder": {
+   "sw_forest": 5,
+   "sw_hw": 2,
+   "sw_pt": 2,
+   "sw_rails": 6,
+   "sw_roads": 15,
+   "sw_shin": 2,
+   "sw_town": 8
+  }
+ }
+}
