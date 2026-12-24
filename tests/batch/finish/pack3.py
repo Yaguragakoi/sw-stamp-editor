@@ -6,7 +6,7 @@ def cur(p):
         if os.path.exists(b+p): return b+p
 same=lambda p:(q:=cur(p)) is not None and os.path.getsize(q)==os.path.getsize(R+p) and open(q,'rb').read()==open(R+p,'rb').read()
 INST='/home/claude/out_forest/inst/'   # 標準の木の置き場所
-PVS=('/home/claude/out5_1223e/','/home/claude/out5_1223a/','/home/claude/out5_1223b/','/home/claude/out5_1223c/','/home/claude/out5_1223d/')   # ひとつ前の配布（入れていても入れていなくても、同じ結果になるように、どちらかと違えば入れる）
+PVS=('/home/claude/out5_1224a/','/home/claude/out5_1223e/','/home/claude/out5_1223a/','/home/claude/out5_1223b/','/home/claude/out5_1223c/','/home/claude/out5_1223d/')   # ひとつ前の配布（入れていても入れていなくても、同じ結果になるように、どちらかと違えば入れる）
 _s=same;same=lambda p:_s(p) and all(not os.path.exists(v+p) or open(v+p,'rb').read()==open(R+p,'rb').read() for v in PVS)
 N=[p for p in N if not same(p)];T=[t for t in T if not same(t)];over=[p for p in N if cur(p) or any(os.path.exists(v+p) for v in PVS)];O=f'/mnt/user-data/outputs/izu_{TAG}/';os.makedirs(O,exist_ok=True)
 for t in T:

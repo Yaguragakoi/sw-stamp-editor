@@ -23,6 +23,11 @@ add('本牧ふ頭線',[(22705,3880),(22690,3800),(22705,3740),(22765,3696)],'本
 import json
 for s_ in json.load(open('/home/claude/land2/site.json')):   # 名所への道（land2/pick.py が見つけたもの）
     if s_.get('link'): k=s_['link'];add(s_['name']+'道',[k[2],k[3],k[4]] if 0 else [k[2],k[4]],k[1],y1=s_['fl'] if 'fl' in s_ else round(s_['h'],2))
+# 貨物ターミナル（fix/frgeo.py）：国道17号は引込線の踏切に合わせて縦断を引き直す。専用の道も足す
+import copy;r=N['国道17号'];o_=copy.deepcopy(r);r.env();finalize(r);q_=np.arange(0,r.L,2.);dq=np.array([r.h(q)-o_.h(near(o_,r.at(q))[0]) for q in q_[::4]]);print('国道17号 踏切',[(round(a),round(b),round(float(c),2)) for a,b,c in r.xr],'変わった所',[round(float(q)) for q in q_[::4][np.abs(dq)>.04]][::4],'最大',np.abs(dq).max().round(2))
+add('隅田川貨物ターミナル連絡道',[(24305,5440),(24375,5440),(24412,5500),(24416.6,5580),(24416.6,5723.6)],'国道17号',y1=3.68)
+z_=N['新御堂筋'];e_=max((z_.l[0],z_.l[-1]),key=lambda p:p[1]);ye=float(z_.h(0 if np.hypot(*(z_.l[0]-e_))<1 else z_.L));print('新御堂筋の端',e_,ye)
+add('吹田貨物ターミナル連絡道',[e_,e_+[2,25],(3330,6545),(3420,6598),(3560,6612),(3820,6612.2)],y0=ye,y1=4.68,via=[((3530,6609),5.3),((3580,6612),6.2),((3640,6612),6.6),((3700,6612),6.2),((3760,6612),5.5),((3795,6612),4.9)])
 pickle.dump((E,IC,RO,RM,LO,AK),open('net.pkl','wb'));print(len(RO))
 if '--p' in os.environ.get('P',''):
     for n in('本牧通り','本牧ふ頭線'): r=N[n];print(n,[(round(a),round(float(y),1),round(float(g),1)) for a,y,g in list(zip(r.d,r.y,r.e))[::3]])

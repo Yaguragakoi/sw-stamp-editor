@@ -2,7 +2,7 @@
 import sys,re,os,json,shutil,pickle;sys.path[:0]=['/home/claude/shin','/home/claude/yk','/home/claude/models']
 import numpy as np,geo,shore,dem
 from dem import center
-OUT=os.environ.get('PO','/home/claude/out4_r1/');shore.OUT=OUT;BK='/home/claude/pads_bak/';os.makedirs(BK,exist_ok=True)
+OUT=os.environ.get('PO','/home/claude/out4_r1/');shore.OUT=OUT;BK=os.environ.get('PB','/home/claude/pads_bak')+'/';os.makedirs(BK,exist_ok=True)
 for f in os.listdir(BK):
     if f.endswith('.xml'): shutil.copy(BK+f,OUT+'data/tiles/'+f)
 for f in(json.load(open(BK+'none.json')) if os.path.exists(BK+'none.json') else []):   # もともと無かった XML
@@ -16,6 +16,13 @@ for s in json.load(open('/home/claude/land2/site.json')):
 json.dump({s['name']:s['fl'] for s in json.load(open('/home/claude/land2/site.json')) if 0} or {},open('/tmp/x','w'))
 import shin_yard_geom as YG
 PD.append(YG.pad);PD.append((2105.,4918.,215.,88.,0.,-7.,14.,'cut'))   # 関空の対岸：出っぱりを水路に（連絡橋の下を船が通れる）
+if os.environ.get('PFR'):   # 貨物ターミナルだけ（fix/frgeo.py）
+    sys.path.insert(0,'/home/claude/fix');import frgeo;PD=[]
+    for o in frgeo.S:
+        an=float(np.arctan2(o.u[1],o.u[0]));R=lambda a0,a1,b0,b1,m:PD.append((*o.w((a0+a1)/2,(b0+b1)/2),(a1-a0)/2,(b1-b0)/2,an,o.Y-.6,m,'flat'))
+        q=np.array(o.lead)[:,[0,2]];n=len(q)
+        for i in range(5,n-1): c_=(q[i]+q[i+1])/2;d_=q[i+1]-q[i];PD.append((*c_,3.5,3.4,float(np.arctan2(d_[1],d_[0])),(o.lead[i][1]+o.lead[i+1][1])/2-.6,7.,'flat'))
+        R(-6,190,-5,19,8.);R(o.gs,708,-52,20,15.)
 CARVE=[(20,7),(4,7),(3,7),(4,8),(3,8)]
 def dist(p,q):
     d=p-np.array(q[:2])
@@ -28,7 +35,7 @@ def raise_(p,y,Q):
 from terrc import terr
 TO=[]
 for X,Y in shore.tiles:
-    c=np.array([(X-2)*1000+500.,(Y-3)*1000+500.]);Q=[q for q in PD if (np.abs(np.array(q[:2])-c)<500+max(q[2],q[3])*1.42+q[6]+24).all()];RW=YG.runway(X,Y)
+    c=np.array([(X-2)*1000+500.,(Y-3)*1000+500.]);Q=[q for q in PD if (np.abs(np.array(q[:2])-c)<500+max(q[2],q[3])*1.42+q[6]+24).all()];RW=None if os.environ.get('PFR') else YG.runway(X,Y)
     if not Q and RW is None: continue
     refs=shore.ref(X,Y)
     if not refs: continue
@@ -50,7 +57,7 @@ for X,Y in shore.tiles:
         if not os.path.exists(BK+t+'.xml') and t+'.xml' not in NONE: shutil.copy(xf,BK+t+'.xml')
     else: NONE.add(t+'.xml')
     xf=next(q for q in(f'{b0}data/tiles/{t}.xml' for b0 in(OUT,'/home/claude/mod/','/home/claude/rom/')) if os.path.exists(q));s=open(xf).read()
-    base=f'meshes/sw_roads/{t}_rv4';fs=[]
+    base=f'meshes/sw_roads/{t}'+os.environ.get('PS','_rv4');fs=[]
     for k,s0 in enumerate(range(0,len(T),21840)): p=base+(f'_{k}' if k else '')+'.mesh';geo.write_mesh(T[s0:s0+21840],np.clip(C[s0:s0+21840],0,255).astype(np.uint8),OUT+p);fs.append(p)
     SS=geo.Soup();SS.P=list(T);SS.C=[(0,0,0)]*len(T);geo.write_phys(SS,OUT+base+'.phys')
     s=re.sub(r'[\t ]*<mesh id="mesh0_\d+"[^>]*>[\s\S]*?</mesh>[\t ]*\r?\n?','',s).replace(refs[0],fs[0])

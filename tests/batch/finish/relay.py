@@ -31,7 +31,7 @@ if os.environ.get('XOV'):   # 折り返しの渡り線：xov.py が決めた所�
     A=np.array(A);G={k:v for k,v in G.items() if v};print('渡り線：外した',nr,'足した',len(x_['add']))
 DEP=os.environ.get('DEP')
 if DEP:   # 一部だけ引き直す（fix/dep2.json）。まわりの線路は動かさない
-    J_=json.load(open('/home/claude/fix/dep2.json'));A=list(A)
+    J_=json.load(open(os.environ.get('DJ','/home/claude/fix/dep2.json')));DT_={tuple(q) for q in J_.get('tiles',[(25,8),(26,8)])};A=list(A)
     def near_(p): Q=np.array(A);i=min(G,key=lambda i:np.abs(Q[i]-p).sum());assert np.abs(Q[i]-p).sum()<1.6,(p,Q[i]);return i
     kp={near_(p) for p in J_['keep']};dead=set()
     for p in J_['rm']:   # その線の点を、残す点に当たるまで両側へ消す
@@ -183,11 +183,11 @@ for c in P2:
         o=center(*t);d['lines'].append([[round(float(x[0][0]-o[0]),3),round(float(x[0][1]),3),round(float(x[0][2]-o[1]),3)] for x in q])
 # 5) メッシュ
 if DEP:
-    TS={(25,8),(26,8)};T={k:v for k,v in T.items() if k in TS}
+    TS=set(DT_);T={k:v for k,v in T.items() if k in TS}
     old={}   # 境の点は、となりのタイルにある点とぴったり同じ場所に
     for f in glob.glob(out+'/data/tiles/*.xml'):
         m_=re.search(r'_(\d+)_(\d+)\.xml',f);k_=(int(m_[1]),int(m_[2]))
-        if k_ in TS or max(abs(k_[0]-25.5),abs(k_[1]-8))>1.6: continue
+        if k_ in TS or min(max(abs(k_[0]-q[0]),abs(k_[1]-q[1])) for q in TS)>1.1: continue
         o_=center(*k_);old[k_]=[(o_[0]+float(re.search(r'30="([^"]*)"',e)[1]) if '30=' in e else o_[0],float((re.search(r'31="([^"]*)"',e) or [0,0])[1]),o_[1]+(float(re.search(r'32="([^"]*)"',e)[1]) if '32=' in e else 0)) for e in re.findall(r'<track [^>]*>\s*<transform([^>]*)/>',open(f).read())]
     OP=np.array([p for v in old.values() for p in v]);ns=0
     for k_,d_ in T.items():
@@ -198,7 +198,7 @@ if DEP:
                 if e_.min()<.4: d_['P'][i_]=OP[e_.argmin()].copy();ns+=1
     print('境でそろえた点',ns)
 for f in glob.glob(out+'/meshes/sw_rails/*_tracks_rl_[0-9]*.*'):
-    if not DEP or re.search(r'_(25|26)_8_tracks',f): os.remove(f)   # 前に作った分を残さない
+    if not DEP or tuple(map(int,re.search(r'_(\d+)_(\d+)_tracks',f).groups())) in DT_: os.remove(f)   # 前に作った分を残さない
 os.makedirs('/tmp/rl',exist_ok=True);json.dump({f'{t[0]}_{t[1]}':d['lines'] for t,d in T.items()},open('/tmp/rl.json','w'));print(subprocess.run(['node','--max-old-space-size=5000','/home/claude/yk/relay.mjs','/tmp/rl.json','/tmp/rl'],capture_output=True,text=True).stdout[:160])
 F={os.path.basename(f):f for b in('/home/claude/mod',out) for f in glob.glob(b+'/data/tiles/*.xml')};n3=0
 for t in sorted(set(T)|{tuple(map(int,re.search(r'_(\d+)_(\d+)\.xml',f).groups())) for f in F if '<track ' in open(F[f],errors='replace').read()}):

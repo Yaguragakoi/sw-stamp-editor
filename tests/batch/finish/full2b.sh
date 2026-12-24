@@ -12,9 +12,10 @@ python3 ../town/pave.py /home/claude/out5
 python3 ../town/caps.py /home/claude/out5 && python3 apply.py ../out_caps ../out5 sxc insert_caps.json
 python3 ../fix/curtain.py /home/claude/out5 && python3 apply.py ../out_curt ../out5 sxk insert_curt.json
 python3 ../fix/ramp.py /home/claude/out5 && python3 apply.py ../out_ramp ../out5 sxr insert_ramp.json
-cd ../port; python3 clean.py /home/claude/out5; python3 isl.py | tail -1 | cut -c1-90; python3 ship2.py | tail -1 | cut -c1-90; python3 ship2.py --cut /home/claude/out5 | tail -1; python3 pt.py /home/claude/out5 2>&1 | tail -6 | cut -c1-160; python3 ../land2/lm.py | tail -2 | cut -c1-90; python3 ../land2/port.py | tail -1 | cut -c1-90; cd ../coast2
-for x in "out_air sxa insert_air" "out_ship sxh insert_ship" "out_pt sxp insert_pt" "out_lm sxl insert_lm" "out_gyo sxg insert_gyo"; do set -- $x; python3 apply.py ../$1 ../out5 $2 $3.json; done
+cd ../port; python3 clean.py /home/claude/out5; python3 isl.py | tail -1 | cut -c1-90; python3 ship2.py | tail -1 | cut -c1-90; python3 ship2.py --cut /home/claude/out5 | tail -1; python3 pt.py /home/claude/out5 2>&1 | tail -6 | cut -c1-160; python3 ../land2/lm.py | tail -2 | cut -c1-90; python3 ../land2/fr.py | tail -2 | cut -c1-200; python3 ../land2/port.py | tail -1 | cut -c1-90; cd ../coast2
+for x in "out_air sxa insert_air" "out_ship sxh insert_ship" "out_pt sxp insert_pt" "out_lm sxl insert_lm" "out_gyo sxg insert_gyo" "out_fr sxf insert_fr"; do set -- $x; python3 apply.py ../$1 ../out5 $2 $3.json; done
 python3 unpole.py /home/claude/out5
 python3 light.py /home/claude/out5
 HO=/home/claude/fix/H2.npy python3 ../fix/grid.py /home/claude/out4_r1 | tail -1; python3 ../fix/recol.py /home/claude/out5; python3 ../fix/cross.py /home/claude/out5
 python3 ../fix/dredge.py /home/claude/out5
+python3 ../fix/clr.py /home/claude/out5; mkdir -p /tmp/insp_o5b; ln -sfn out5 ../o5b; python3 ../fix/beach.py /home/claude/out5 /home/claude/o5b
