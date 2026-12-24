@@ -24,13 +24,13 @@ def near(v):
         ok=np.isfinite(d[:,r]);j=np.where(ok,i[:,r],0);q=Q[j];h=v[:,1]-q[:,1];ok&=(h>-1.2)&(h<4.6);t=D[j];n=np.c_[-t[:,1],t[:,0]];off=((v-q)[:,[0,2]]*n).sum(1);al=np.abs(((v-q)[:,[0,2]]*t).sum(1));ok&=al<.6
         a=np.abs(off);best=np.where(ok&(a<best),a,best)
     return best
-def push(v):
-    w=v.copy()
+def push(v,shin=False):
+    w=v.copy()   # 新幹線の駅は車両が大きい（2 階建て）ので、ホームは 2.02 m、屋根など高い所は 2.3 m まで
     for it in range(4):
         d,i=KD.query(w[:,[0,2]],k=1);q=Q[i];t=D[i];n=np.c_[-t[:,1],t[:,0]];h=w[:,1]-q[:,1];off=((w-q)[:,[0,2]]*n).sum(1);a=np.abs(off);al=np.abs(((w-q)[:,[0,2]]*t).sum(1))
-        k=(a>.9)&(a<R)&(h>-1.2)&(h<4.6)&(al<.5)
+        RR=np.where(h>3.4,2.3,2.02) if shin else np.full(len(h),R);k=(a>.75)&(a<RR)&(h>-1.2)&(h<(8. if shin else 4.6))&(al<.5)
         if not k.any(): break
-        w[k,0]+=(n[:,0]*np.sign(off)*(R+.005-a))[k];w[k,2]+=(n[:,1]*np.sign(off)*(R+.005-a))[k]
+        w[k,0]+=(n[:,0]*np.sign(off)*(RR+.005-a))[k];w[k,2]+=(n[:,1]*np.sign(off)*(RR+.005-a))[k]
     return w
 def rphys(p):
     b=open(p,'rb').read();n=struct.unpack('<H',b[6:8])[0];q=8;L=[]
@@ -66,7 +66,7 @@ for k,f in sorted(F.items()):
                 for l in np.unique(L[q]):
                     z=L==l;e_=np.ptp(T[z].reshape(-1,3),axis=0)
                     if e_[0]<1.6 and e_[2]<1.6 and e_[1]>3 and dd[z].min()<1.75: keep&=~z;V=T[z].reshape(-1,3);rm.append((V.min(0)-.03,V.max(0)+.03,None));nP+=1;print(k,p[-14:],'消した柱',(V.mean(0)+o).round(1),dd[z].min().round(2))
-            w=push(v);nV+=int((np.abs(w-v).max(1)>1e-4).sum());v=w
+            w=push(v,'_swp' not in p);nV+=int((np.abs(w-v).max(1)>1e-4).sum());v=w
         T2=(v-o).reshape(-1,3,3)
         if not keep.all() or np.abs(T2-T).max()>1e-4: os.makedirs(os.path.dirname(OUT+p),exist_ok=True);geo.write_mesh(T2[keep],C[keep].astype(np.uint8),OUT+p)
     for p,e in re.findall(r'<physics_mesh [^>]*file_name="(meshes/sw_(?:rails|shin)/arid_island_\d+_\d+_(?:swp\d+|s1|st|sn|v1|h1)\w*\.phys)"[^>]*>\s*<transform([^>]*)/>',s):
@@ -80,7 +80,7 @@ for k,f in sorted(F.items()):
                 if tt is not None: n=np.cross(tt[1]-tt[0],tt[2]-tt[0]);n/=np.linalg.norm(n);z&=(np.abs((t-tt[0])@n)<.05).all(1)
                 kp&=~z
             v=t.reshape(-1,3)+o
-            if '_v1' not in p and '_h1' not in p: v=push(v)
+            if '_v1' not in p and '_h1' not in p: v=push(v,'_swp' not in p)
             t2=(v-o).reshape(-1,3,3);ch|=(not kp.all()) or np.abs(t2-t).max()>1e-4;t2=t2[kp]
             if len(t2): N.append(t2.reshape(-1,3))
         if ch: os.makedirs(os.path.dirname(OUT+p),exist_ok=True);wphys(N,OUT+p)

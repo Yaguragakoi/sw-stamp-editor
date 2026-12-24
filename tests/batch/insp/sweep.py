@@ -1,5 +1,5 @@
 # 車両の通り道（幅 ±1.65 m・高さ 0.5〜4.3 m）に入りこんでいる形をさがす。となりのタイルのメッシュと、当たり判定（.phys）も見る。 sweep.py <out> [i n]
-import sys,re,os,glob,numpy as np;sys.path[:0]=['/home/claude/yk','/home/claude/models']
+import sys,re,os,glob,numpy as np;sys.path[:0]=['/home/claude/insp','/home/claude/yk','/home/claude/models']
 from ray import meshes,tracks,xform;from dem import center
 import dem,json
 O=sys.argv[1].rstrip('/');I=int(sys.argv[2]) if len(sys.argv)>2 else 0;N=int(sys.argv[3]) if len(sys.argv)>3 else 1
@@ -8,7 +8,7 @@ for b in('/home/claude/rom','/home/claude/mod',O):
     for f in glob.glob(b+'/data/tiles/arid_island_*.xml'):
         m=re.search(r'island_(\d+)_(\d+)\.xml',f)
         if m: F[int(m[1]),int(m[2])]=f
-SK=re.compile(r'sw_forest|_wire|_cat_|sw_real');C={}
+SK=re.compile(r'sw_forest|_wire|_cat_|sw_real'+('|_poles' if os.environ.get('SHINK') else ''));C={}
 def rphys(p):
     import struct
     b=open(p,'rb').read();n=struct.unpack('<H',b[6:8])[0];q=8;L=[]
@@ -37,11 +37,13 @@ def tri(k):
             t=np.asarray(t,float)+o;c=np.asarray(c);c=c[:,0] if c.ndim==3 else c;T.append(t.astype(np.float32));K.append(c[:,:3].astype(np.uint8));P+=[p]*len(t)
     if len(C)>40: C.pop(next(iter(C)))
     C[k]=(np.concatenate(T),np.concatenate(K),np.array(P)) if T else None;return C[k]
-WW=float(os.environ.get("SW","1.6"));W=[-WW,-WW*.6,0,WW*.6,WW];Hh=[.55,1.,1.8,2.8,3.8,4.25]
+WW=float(os.environ.get("SW","1.6"));W=[-WW,-WW*.6,0,WW*.6,WW];Hh=[float(v) for v in os.environ.get('SHH','.55,1.,1.8,2.8,3.8,4.25').split(',')]
 G={}
 ks=sorted(k for k in F if '<track ' in open(F[k]).read())
 for k in ks[I::N]:
     o=np.array([center(*k)[0],0,center(*k)[1]]);S=[(np.array(a)+o,np.array(b)+o) for a,b in tracks(open(F[k]).read())]
+    if os.environ.get('SHINK'):   # 新幹線の線路だけ
+        import shgeo;S=[q for q in S if shgeo.on((q[0]+q[1])/2)]
     if not S: continue
     A=np.array([s[0] for s in S]);B=np.array([s[1] for s in S]);lo=np.minimum(A,B).min(0)-3;hi=np.maximum(A,B).max(0)+3;T=[];K=[];P=[]
     for dx in(-1,0,1):
@@ -67,7 +69,7 @@ for k in ks[I::N]:
         t=T[ix].astype(float)
         # 進む向きの線と、横切る向き・上下の線（柱が線の間に入っても見つかるように）
         R=[(a+n*w+[0,h,0],d) for w in W for h in Hh];ns=max(1,int(l/1.5))
-        R+=[(a+d*(j+.5)/ns-n*WW+[0,h,0],n*WW*2) for j in range(ns) for h in(.7,1.4,2.4,3.6)]
+        R+=[(a+d*(j+.5)/ns-n*WW+[0,h,0],n*WW*2) for j in range(ns) for h in [q+.15 for q in Hh[:-1]]]
         e1=t[:,1]-t[:,0];e2=t[:,2]-t[:,0];bad=np.zeros(len(t),bool)
         for q,D in R:
             p=np.cross(D,e2);dt=(e1*p).sum(1);s=q-t[:,0]

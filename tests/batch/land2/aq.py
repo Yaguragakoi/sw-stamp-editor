@@ -58,7 +58,7 @@ for dx,h,rr in((-6.5,40,5.2),(6.5,30,4.2)):
 def ferryport(name,en,ox,oz,sx,YQ,ship):
     """sx＝海の向き（x の符号）。岸壁の線が x=ox。可動橋は (ox, oz)"""
     X=lambda a:ox+sx*a;B=lambda a0,a1,y0,y1,z0,z1,c,hit=True,f='tnsew',top=None:V.box(min(X(a0),X(a1)),max(X(a0),X(a1)),y0,y1,z0,z1,c,hit,f,top)
-    B(-46,0,-9 if ship is None else 2.2,YQ,oz-34,oz+34,(150,152,150),True,'tnsew',AS)
+    B(-46,0,-9 if ship is None else 2.2,YQ,oz-34,oz+36.5,(150,152,150),True,'tnsew',AS)
     if ship is None: B(-.3,.2,-9,YQ+.04,oz-34,oz+34,CO)
     F=lambda a0,a1,z0,z1,c=WH_:V.flat(min(X(a0),X(a1)),max(X(a0),X(a1)),z0,z1,YQ+.03,c)
     F(-1.,-.75,oz-33,oz-4.6,YL);F(-1.,-.75,oz+4.6,oz+33,YL)
