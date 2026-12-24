@@ -4,13 +4,14 @@ import numpy as np,geo,shore;shore.OUT=OUT
 G=json.load(open('/home/claude/land2/gyo.json'));M={q[0].split(' ')[0]:q for q in json.load(open('/home/claude/land2/marks_gyo.json'))};H=[]
 for n,en,(x,z,g) in G: g=np.array(g)/np.hypot(*g);c=np.array(M[en][4:6])-g*8;H.append((n,c,g,np.array([g[1],-g[0]])))
 for X,Y in shore.tiles:
-    c=np.array([(X-2)*1000+500.,(Y-3)*1000+500.]);Q=[h for h in H if (np.abs(h[1]-c)<720).all()]
-    if not Q: continue
+    c=np.array([(X-2)*1000+500.,(Y-3)*1000+500.]);Q=[h for h in H if (np.abs(h[1]-c)<720).all()];KU=(X,Y)==(24,5)   # 久里浜のフェリー
+    if not Q and not KU: continue
     refs=shore.ref(X,Y)
     if not refs: continue
     L=[shore.load(q) for q in refs];T=np.concatenate([t for t,_ in L]).astype(float);C=np.concatenate([k[:,0] if k.ndim==3 else k for _,k in L])[:,:3];v=T.reshape(-1,3);w=v[:,[0,2]]+c;y0=v[:,1].copy()
     for n,o,g,e in Q:
         a=(w-o)@e;b=(w-o)@g;d=np.hypot(np.maximum(np.abs(a+8)-62,0),np.maximum(np.maximum(15-b,b-150),0));lim=-4.2+np.maximum(0,d)*.22;k=(b>12)&(v[:,1]<2.2)&(d<30);v[k,1]=np.minimum(v[k,1],lim[k])
+    if KU: d=np.hypot(np.maximum(np.abs(w[:,0]-22890)-46,0),np.maximum(np.abs(w[:,1]-2650)-75,0));k=(d<30)&(v[:,1]<2.5)&(w[:,0]>22838);v[k,1]=np.minimum(v[k,1],(-6.+d*.25)[k])
     ch=np.abs(v[:,1]-y0).reshape(-1,3).max(1)>.02
     if not ch.any(): continue
     T=v.reshape(-1,3,3);t=f'arid_island_{X}_{Y}';base=f'meshes/sw_roads/{t}_dg';fs=[];xf=next(q for q in(f'{b}data/tiles/{t}.xml' for b in(OUT,'/home/claude/mod/')) if os.path.exists(q));s=open(xf).read()

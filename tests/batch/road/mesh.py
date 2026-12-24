@@ -180,7 +180,7 @@ def edge(p,a,b,s):
         line(p,u,max(u,c-h),s*8.05,.2,WHT);line(p,max(u,c-h),c+h,s*8.05,.4,WHT,(3.5,3.5));u=max(u,c+h)
     line(p,u,b,s*8.05,.2,WHT)
 def ribbon(p):
-    I=pick(p);K=p.kind;d=p.d;y=p.y;SU=[(a,b) for a,b in SPAN] if p is ALL[0] else []
+    I=pick(p);K=p.kind;d=p.d;y=p.y;SU=[(a,b) for a,b in SPAN] if p is ALL[0] else list(getattr(p,'noq',[]))
     w=width(p,d);g=p.gc;tunnel=lambda q:any(a-.5<=q<=b+.5 for a,b,_ in p.tun);cross=lambda q:any(a-3.2<=q<=b+3.2 for a,b,*_ in p.xr)
     Th={'exp':1.5,'loc':1.0,'ramp':1.0,'loop':1.1}[K];el=[]
     for i,j in zip(I[:-1],I[1:]):

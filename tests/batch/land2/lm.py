@@ -399,7 +399,31 @@ def enoshima(l,r):
     l.box(28,46,-6,1.5,-52,-44,(168,166,158),True);l.box(42,46,-6,1.5,-74,-52,(168,166,158),True);l.quad((30,3.2,-40),(34,3.2,-40),(34,1.5,-46),(30,1.5,-46),(170,166,158),(0,1,-.2),True);tou_=None
     T=L();T.cyl(0,0,.8,0,4.6,(206,56,46),10,True,r1=.6);T.cyl(0,0,.9,4.6,5.,WHT,10);T.light(0,5.4,0,14,(16,3,2));put_(l,T,44,1.5,-72);return dict(spawn=(0,-39.5),spy=3.2)
 LH=lambda **k:(lambda l,r:(lighthouse(l,r,**k),dict(spawn=(0,-7)))[1])
+def kyumei(l,r,name='救命救急センター'):
+    """ドクターヘリの基地病院。正面（道の側）は −z。右手前がヘリポート"""
+    W=(236,238,238);G=(74,104,122);GN=(40,140,96);RD=(206,52,48);l.hp=(-22,-12);disc(l,38,(168,170,166));l.box(-6,24,-.6,.05,-30,-10,(96,98,102),True)
+    l.box(-14,18,-.4,18.,4,20,W,top=(168,172,172));l.box(18,30,-.4,10.8,6,20,(226,230,232),top=(168,172,172))
+    for k in range(5): k<4 and win(l,r,'s',-13,17,.9+3.6*k+.3,2.9+3.6*k+.2,4,9,w=.72);win(l,r,'n',-13,17,1.2+3.6*k,3.1+3.6*k,20,9,w=.72);win(l,r,'w',5,19,1.2+3.6*k,3.1+3.6*k,-14,4,w=.7)
+    for k in range(3): win(l,r,'e',7,19,1.2+3.6*k,3.1+3.6*k,30,4,w=.7);win(l,r,'s',19,29,1.2+3.6*k,3.1+3.6*k,6,3,w=.7)
+    l.box(-14.2,18.2,18.,18.9,3.8,4.1,W);l.box(-14.2,18.2,18.,18.9,19.9,20.2,W);l.box(-14.2,-13.9,18.,18.9,3.8,20.2,W);l.box(17.9,18.2,18.,18.9,3.8,20.2,W)
+    l.box(-13,-1,17.9,18.4,6,18,(200,204,204));heli(l,-7,12,18.45,5.8)   # 屋上のヘリポート
+    l.box(8,15,18.,21.4,8,16,(214,218,218));l.box(9.2,13.8,21.4,23.2,3.9,4.15,W) if 0 else None
+    for a,b,c,d in((12.4,13.6,13.6,17.4),(11.1,14.9,14.9,16.1)): l.box(a,b,c,d,3.78,3.96,GN,False)
+    l.text(name,-1.5,16.3,3.94,1.7,(30,60,120),'s',mx=22)
+    l.box(-4,8,3.5,4.0,-3,4,(214,218,220),True,'tbnsew');[l.box(x-.2,x+.2,.05,3.5,-2.7,-2.3,W) for x in(-3.6,7.6)];l.pane('s',-2,6,.1,3.2,3.93,G)
+    l.box(19,29,3.4,3.9,0,6,RD,True,'tbnsew');[l.box(x-.2,x+.2,.05,3.4,.3,.7,W) for x in(19.4,28.6)];l.pane('s',20.5,27.5,.1,3.1,5.93,(60,80,96));l.text('救急入口',24,3.66,-.04,.42,WHT,'s')
+    for x in(21.2,26.4):   # 救急車
+        l.box(x-1.05,x+1.05,.5,2.5,-7.6,-2.2,WHT);l.box(x-1.07,x+1.07,1.1,1.35,-7.62,-2.18,RD,False,'nsew');l.box(x-.7,x+.7,2.5,2.75,-6.9,-6.4,RD,False);l.pane('s',x-.9,x+.9,1.5,2.25,-7.64,(40,50,62));[l.cyl(x+a,z,.05,0,.1,(30,30,32),6) for a in(-.9,.9) for z in(-6.6,-3.2)];[l.box(x+a-.12,x+a+.12,.02,.7,z-.35,z+.35,(30,30,32),False) for a in(-.95,.95) for z in(-6.6,-3.2)]
+    l.box(-33,-24,-.3,5.6,4,16,(206,214,218),top=(120,132,140));l.pane('s',-32,-25,.1,4.6,3.94,(176,186,192));[l.pane('s',-32+i*1.4-.03,-32+i*1.4+.03,.1,4.6,3.92,(130,140,148)) for i in range(1,5)];l.text('ドクターヘリ格納庫',-28.5,5.1,3.93,.7,(30,60,120),'s',mx=8.4)
+    l.box(-22.06,-21.94,0,5.2,1.9,2.02,(200,204,206),True);l.beam((-22,5.,2),(-20.6,4.7,2.2),.42,(236,110,40))   # 吹き流し
+    for i in range(7): l.flat(2+i*2.8-.06,2+i*2.8+.06,-22,-17,.08,WHT)
+    for i in range(6):
+        if r.random()<.6: car(l,r,3.4+i*2.8,-19.5,'z',y=.06)
+    for x,z in((-9,-28),(27,-14),(-2,-6)): l.beam((x,0,z),(x,6.5,z),.16,(130,136,142),True);l.box(x-.5,x+.5,6.5,6.65,z-.2,z+.2,(250,246,220),False,'tbnsew');l.light(x,6.2,z,13,(9,8.6,7.6))
+    [puffy(l,r,x,z,5.,0,(92,128,66)) for x,z in((33,2),(-34,-2),(2,29),(14,29),(-10,29))]
+    return dict(spawn=(-8,-8),heli=(-22,-12))
 B_={'江の島':(enoshima,'Enoshima'),'塔ノ岳':(sonbutsu,'Mt. Tonodake'),'富士山頂':(fujisan,'Mt. Fuji Summit'),'大涌谷':(owakudani,'Owakudani'),'伊勢神宮':(ise,'Ise Shrine'),'夫婦岩':(meoto,'Meoto Iwa'),'高野山':(koya,'Koyasan'),'東大寺':(daibutsuden,'Nara Todaiji'),'法隆寺':(horyuji,'Horyuji'),'白川郷':(shirakawa,'Shirakawa-go'),'草津温泉':(yubatake,'Kusatsu Onsen'),'筑波山':(tsukuba,'Mt. Tsukuba'),'牛久大仏':(buddha_stand,'Ushiku Great Buddha'),'犬吠埼灯台':(LH(h=26,R=2.7),'Inubosaki Lighthouse'),'成田山':(narita,'Naritasan'),'スカイツリー':(skytree,'Tokyo Sky Tower'),'富岡製糸場':(tomioka,'Tomioka Silk Mill'),'高山':(takayama,'Hida-Takayama'),'犬山城':(shiro('犬山城',4,.9,None),'Inuyama Castle'),'野島崎灯台':(LH(h=20,R=2.5),'Nojimazaki Lighthouse'),'石廊崎灯台':(LH(h=13,R=2.),'Irozaki Lighthouse'),'御前崎灯台':(LH(h=18,R=2.5),'Omaezaki Lighthouse'),'伊良湖岬灯台':(LH(h=13,R=2.,house=False),'Irago Lighthouse'),'鎌倉大仏':(daibutsu,'Kamakura Great Buddha'),'鹿島神宮':(kashima,'Kashima Shrine'),'三保の松原':(miho,'Miho Pine Grove'),'彦根城':(shiro('彦根城',3,.95,None),'Hikone Castle'),'吉野山':(yoshino,'Mt. Yoshino'),'野辺山観測所':(nobeyama,'Nobeyama Observatory'),'河口湖遊園地':(yuenchi,'Kawaguchiko Park'),'向ヶ丘遊園':(mukogaoka,'Mukogaoka Yuen'),'鬼ヶ城灯台':(LH(h=15,R=2.2,band=(206,56,46)),'Kumano Lighthouse'),'上高地山荘':(alpine,'Kamikochi Lodge')}
+for n_,e_ in(('房総救命救急センター','Boso Medical Center'),('伊豆救命救急センター','Izu Medical Center'),('遠州救命救急センター','Enshu Medical Center'),('信州救命救急センター','Shinshu Medical Center'),('浪速救命救急センター','Naniwa Medical Center')): B_[n_]=((lambda n_:lambda l,r:kyumei(l,r,n_))(n_),e_)
 def heliport(l,x,z): l.box(x-9.6,x+9.6,-1.2,.06,z-10.6,z+10.6,(92,98,102),True);[l.flat(*q,.09,WHT) for q in((x-9.2,x+9.2,z-10.2,z-9.9),(x-9.2,x+9.2,z+9.9,z+10.2),(x-9.2,x-8.9,z-10.2,z+10.2),(x+8.9,x+9.2,z-10.2,z+10.2),(x-2.2,x-1.5,z-2.8,z+2.8),(x+1.5,x+2.2,z-2.8,z+2.8),(x-1.5,x+1.5,z-.35,z+.35))];[l.light(x+a,.5,z+b,4,(2,10,4)) for a in(-9,9) for b in(-10,10)]
 if __name__=='__main__':
     S=json.load(open('/home/claude/land2/site.json'));V=L();MK=[];BN=[];FLX={'塔ノ岳':156.6,'富士山頂':370.2,'筑波山':80.5};H=np.load('/home/claude/fix/H2.npy')

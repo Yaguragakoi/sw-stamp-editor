@@ -18,11 +18,16 @@ import shin_yard_geom as YG
 PD.append(YG.pad);PD.append((2105.,4918.,215.,88.,0.,-7.,14.,'cut'))   # 関空の対岸：出っぱりを水路に（連絡橋の下を船が通れる）
 if os.environ.get('PFR'):   # 貨物ターミナルだけ（fix/frgeo.py）
     sys.path.insert(0,'/home/claude/fix');import frgeo;PD=[]
+    if os.environ['PFR']=='2': import fpgeo as frgeo
+    for s in json.load(open('/home/claude/land2/site.json')) if os.environ['PFR']=='2' else []:
+        if '救命' in s['name']: lo,hi=s['rng'];PD.append((*s['p'],s['rad'],s['rad'],0.,round(s['h'],2)-.3,max(10.,(hi-lo)*1.6),'round'))
     for o in frgeo.S:
         an=float(np.arctan2(o.u[1],o.u[0]));R=lambda a0,a1,b0,b1,m:PD.append((*o.w((a0+a1)/2,(b0+b1)/2),(a1-a0)/2,(b1-b0)/2,an,o.Y-.6,m,'flat'))
         q=np.array(o.lead)[:,[0,2]];n=len(q)
         for i in range(5,n-1): c_=(q[i]+q[i+1])/2;d_=q[i+1]-q[i];PD.append((*c_,3.5,3.4,float(np.arctan2(d_[1],d_[0])),(o.lead[i][1]+o.lead[i+1][1])/2-.6,7.,'flat'))
+        if os.environ['PFR']=='2': R(-6,o.L+18,-30,19,9.);continue
         R(-6,190,-5,19,8.);R(o.gs,708,-52,20,15.)
+if os.environ.get('PFR')=='2': PD.append((22819.,2684.,24.,35.,0.,3.0,10.,'cut'))
 CARVE=[(20,7),(4,7),(3,7),(4,8),(3,8)]
 def dist(p,q):
     d=p-np.array(q[:2])
