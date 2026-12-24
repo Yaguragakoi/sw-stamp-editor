@@ -1,0 +1,34 @@
+{
+ "name": "47N",
+ "status": "保留：DOTSの実走待ち。まだ使わない",
+ "source": "DOTS 試験予定の座標",
+ "point": "arid_island_15_5:swt1_74",
+ "tile": "arid_island_15_5.xml",
+ "before": {
+  "swt1_100": {
+   "pos": [
+    -387.196,
+    4.0,
+    324.204
+   ],
+   "links": [
+    "swt1_74",
+    "swt1_99"
+   ]
+  }
+ },
+ "after": {
+  "swt1_100": {
+   "pos": [
+    -400.21569,
+    4.0,
+    325.99852
+   ],
+   "links": [
+    "swt1_74",
+    "swt1_99"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.032
+}

@@ -1,7 +1,7 @@
 {
  "name": "208N",
- "status": "保留：DOTSの次の試験待ち（6.6 m案と比較中）。まだ使わない",
- "source": "DOTS izu_align_trial_3cd90709",
+ "status": "DOTS実機（6002d398）で左右とも通過。採用",
+ "source": "DOTS izu 6002d398",
  "point": "arid_island_25_8:swt1_387",
  "tile": "arid_island_25_8.xml",
  "before": {
@@ -20,9 +20,9 @@
  "after": {
   "swt1_595": {
    "pos": [
-    138.59985,
-    6.48197,
-    -192.5109
+    139.803,
+    6.4811,
+    -192.50999
    ],
    "links": [
     "swt1_387",
@@ -30,5 +30,5 @@
    ]
   }
  },
- "max_offset_from_old_line_m": 0.009
+ "max_offset_from_old_line_m": 0.01
 }
