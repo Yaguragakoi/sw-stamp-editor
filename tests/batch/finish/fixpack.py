@@ -8,10 +8,13 @@ use=set()
 for f in glob.glob(O+'data/tiles/*'):
     use.add(f[len(O):])
     if f.endswith('.xml'): use|={p for p in re.findall(r'file_name="(meshes/sw_[^"]+)"',open(f,errors='replace').read()) if os.path.exists(O+p)}
+FX=set()   # 前の修正版で配ったファイルは、元に戻った物も必ず入れる
+for z in glob.glob(f'/mnt/user-data/outputs/izu_{TAG.split("_")[0]}_fix*/*.zip'): FX|=set(zipfile.ZipFile(z).namelist())
+use|={p for p in FX if os.path.exists(O+p)}
 W=[];new=0
 for p in sorted(use):
     b=open(O+p,'rb').read();c=(zlib.crc32(b),len(b))
-    if S.get(p)!=c: W.append(p);new+=p not in S
+    if S.get(p)!=c or p in FX: W.append(p);new+=p not in S
 print('使う',len(use),'違う',len(W),'どの ZIP にも無い',new)
 z=zipfile.ZipFile(D+f'izu_{TAG}.zip','w',zipfile.ZIP_DEFLATED,compresslevel=6)
 for p in W: z.write(O+p,p)
