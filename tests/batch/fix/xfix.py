@@ -66,18 +66,4 @@ for s in S:
             open(O+p,'wb').write(open('/tmp/xf.mesh','rb').read())
         else: wphys([T2[a:a+20000] for a in range(0,len(T2),20000)],O+p)
     print(c.round(0),'動かした最大',round(float(mx),3),{p[-12:]:(len(T),int(g.sum())) for p,(T,K,g,o) in D.items()},flush=True)
-# 小田原：新幹線の線路の上に残っていた地面
-k=(22,6);o=np.array([center(*k)[0],0,center(*k)[1]]);P=trk(k);P=P[np.hypot(P[:,0]-20295,P[:,2]-3656)<40];KT=cKDTree(P[:,[0,2]])
-for p in set(re.findall(r'file_name="(meshes/sw_roads/[^"]*)"',open(O+'data/tiles/arid_island_22_6.xml').read())):
-    if not os.path.exists(O+p): continue
-    B=bytearray(open(O+p,'rb').read());c=0
-    def low(a,st,m):
-        q=np.array([struct.unpack_from('<3f',B,a+i*st) for i in range(m)])+o;d,i=KT.query(q[:,[0,2]]);w=np.where((d<3.4)&(q[:,1]>P[i,1]-.62)&(q[:,1]<P[i,1]+2.)&(np.hypot(q[:,0]-20295,q[:,2]-3656)<28))[0]
-        for j in w: struct.pack_into('<f',B,a+j*st+4,P[i[j],1]-.62)
-        return len(w)
-    if p.endswith('.mesh'): c=low(14,28,struct.unpack_from('<H',B,8)[0])
-    else:
-        a=8
-        for _ in range(struct.unpack_from('<H',B,6)[0]): m=struct.unpack_from('<H',B,a)[0];a+=2;c+=low(a,12,m);a+=m*12+2
-    print(p,c)
-    if c: os.unlink(O+p);open(O+p,'wb').write(B)
+# 小田原の線路の上の灰色の板は fix/plates.py で部品ごと消す

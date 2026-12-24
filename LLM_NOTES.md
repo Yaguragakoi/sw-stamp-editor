@@ -157,3 +157,4 @@
 - 仕上げの順番：refsfix → kixhill（関空の丘） → stopline（踏切の停止線を左へ） → `insp/xing.py` → xfix（踏切の路面をレールに沿わせる） → treecap（木の底） → `insp/env.py` → clr（カーブの張り出しまで入れてホームを広げる）。検査は `insp/envhit.py`・`insp/poke.py`・`insp/refs.py`。
 - **保存版は out5 とハードリンク**。書くときは必ず unlink してから（前の clr は保存版まで書き換えていた）。荷造りは `coast2/fixpack.py`（渡した ZIP の CRC と比べる）が確実。
 - 大阪港のまわりの水の溝は `fix/fillport.py`（道路のそばは路面より低く保つ）。渡した修正版は fix3 が全部入り。次は兵庫（神戸・姫路に街も線路も無い）、皇居・さいたまスーパーアリーナ・姫路城、名古屋港貨物の帰りの渡り線。
+- 小田原の新幹線の上の灰色の板（路盤のかけら）は `fix/plates.py`（xfix の後）。渡した修正版は fix4 が全部入り。
