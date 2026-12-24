@@ -1,0 +1,34 @@
+{
+ "name": "178N",
+ "status": "DOTS実機で左右とも通過",
+ "source": "DOTS izu_align_trial_3cd90709",
+ "point": "arid_island_25_7:swt1_2",
+ "tile": "arid_island_25_7.xml",
+ "before": {
+  "swt1_1": {
+   "pos": [
+    -485.936,
+    4.0,
+    -316.705
+   ],
+   "links": [
+    "swt1_0",
+    "swt1_2"
+   ]
+  }
+ },
+ "after": {
+  "swt1_1": {
+   "pos": [
+    -482.7068,
+    4.0,
+    -314.42239
+   ],
+   "links": [
+    "swt1_0",
+    "swt1_2"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.043
+}

@@ -1,0 +1,34 @@
+{
+ "name": "208N",
+ "status": "保留：DOTSの次の試験待ち（6.6 m案と比較中）。まだ使わない",
+ "source": "DOTS izu_align_trial_3cd90709",
+ "point": "arid_island_25_8:swt1_387",
+ "tile": "arid_island_25_8.xml",
+ "before": {
+  "swt1_595": {
+   "pos": [
+    130.532,
+    6.48774,
+    -192.517
+   ],
+   "links": [
+    "swt1_387",
+    "swt1_594"
+   ]
+  }
+ },
+ "after": {
+  "swt1_595": {
+   "pos": [
+    138.59985,
+    6.48197,
+    -192.5109
+   ],
+   "links": [
+    "swt1_387",
+    "swt1_594"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.009
+}

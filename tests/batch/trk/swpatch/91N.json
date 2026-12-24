@@ -1,0 +1,34 @@
+{
+ "name": "91N",
+ "status": "DOTS実機で左右とも通過",
+ "source": "DOTS izu_align_trial_3cd90709",
+ "point": "arid_island_20_3:swt1_5",
+ "tile": "arid_island_20_3.xml",
+ "before": {
+  "swt1_6": {
+   "pos": [
+    -41.4072,
+    5.07766,
+    475.921
+   ],
+   "links": [
+    "swt1_5",
+    "swt1_7"
+   ]
+  }
+ },
+ "after": {
+  "swt1_6": {
+   "pos": [
+    -40.92121,
+    5.13283,
+    479.90417
+   ],
+   "links": [
+    "swt1_5",
+    "swt1_7"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.079
+}
