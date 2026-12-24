@@ -12,6 +12,7 @@ def ob(c,t,n,hl,hw,y0,y1,col,hit=True,top=None):   # 向きつきの箱（t＝�
         S_.quad(*[(x,y1,z) for x,z in P],top or col,(0,1,0))
         for i in range(4): (x0,z0),(x1,z1)=P[i],P[(i+1)%4];m=((x0+x1)/2-c[0],0,(z0+z1)/2-c[1]);S_.quad((x0,y0,z0),(x1,y0,z1),(x1,y1,z1),(x0,y1,z0),col,m)
 # ---- 岸壁
+from scipy.spatial import cKDTree;KRO=cKDTree(np.concatenate([o.at(np.arange(0,o.L,1.)) for o in RO.values()]))
 DB=unary_union(DECK).buffer(2.5);INL=unary_union([box(22680,3560,23340,4060),box(23530,3980,24000,4345)]+[ISL[1].buffer(5),box(23340,2584,23410,2652)]);nw=0
 for g in getattr(QUAY,'geoms',[QUAY]):
     q=list(g.coords)
@@ -20,7 +21,7 @@ for g in getattr(QUAY,'geoms',[QUAY]):
         if Lq<.6: continue
         t=(b-a)/Lq;n=np.array([-t[1],t[0]]);m=(a+b)/2
         if SEA.contains(Point(m+n*1.5)): n=-n   # n＝陸の側
-        N=max(1,int(round(Lq/40)))
+        N=max(1,int(round(Lq/(40 if INL.contains(Point(m)) else 10))))
         for i in range(N):
             p,s=a+(b-a)*i/N,a+(b-a)*(i+1)/N;c=(p+s)/2;h=Lq/N/2;hid=DB.contains(Point(c));ind=INL.contains(Point(c));nw+=1
             if hid: ob(c+n*.75,t,n,h+.4,.7,-9.5,3.44,CO2);continue
@@ -29,7 +30,7 @@ for g in getattr(QUAY,'geoms',[QUAY]):
                 ob(c+n*.12,t,n,h,.13,3.44,3.47,YL,False)
                 for u in np.arange(-h+4,h-1,8.): ob(c+t*u-n*.22,t,n,.35,.22,.2,2.7,BK,False)
                 for u in np.arange(-h+8,h-1,16.): d=c+t*u+n*.95;V.cyl(d[0],d[1],.2,3.44,3.84,(48,52,58),8,True);V.cyl(d[0],d[1],.32,3.84,3.98,(48,52,58),8)
-            else: ob(c+n*1.2,t,n,h+.05,.18,3.44,4.3,CO)   # 房総側などは低い波返し
+            elif KRO.query(np.array([p,c,s])+n*1.2)[0].min()>6.4: ob(c+n*1.2,t,n,h+.05,.18,3.44,4.3,CO)   # 房総側などは低い波返し
         if INL.contains(Point(m)) and Lq>70 and not DB.contains(Point(m)):
             for u in np.arange(30,Lq-15,75.): d=a+t*u+n*6;lamp(V,d[0],d[1],3.32,8.,False)
 # ---- 山下ふ頭：倉庫と荷

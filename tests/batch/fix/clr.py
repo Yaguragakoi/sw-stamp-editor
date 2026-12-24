@@ -48,14 +48,17 @@ nP=nV=0
 for k,f in sorted(F.items()):
     if not f.startswith(OUT) and '/mod/' not in f: continue
     s=open(f).read();c=center(*k);o=np.array([c[0],0,c[1]]);rm=[]
-    for p,e in re.findall(r'<mesh [^>]*file_name="(meshes/sw_(?:rails|shin)/arid_island_\d+_\d+_(?:swp\d+|s1|st|sn|v1|h1)_\d+\.mesh)"[^>]*>\s*<transform([^>]*)/>',s):
+    for p,e in re.findall(r'<mesh [^>]*file_name="(meshes/sw_(?:rails|shin|hw)/arid_island_\d+_\d+_(?:swp\d+|s1|st|sn|v1|h1)_\d+\.mesh)"[^>]*>\s*<transform([^>]*)/>',s):
         assert '"' not in e;src=OUT if os.path.exists(OUT+p) else '/home/claude/mod/'
         if not os.path.exists(src+p): continue
         dem.M=src;T,C=dem.load(p);T=np.asarray(T,float);C=np.asarray(C);C=(C[:,0] if C.ndim==3 else C)[:,:3];v=T.reshape(-1,3)+o;keep=np.ones(len(T),bool)
         if '_v1_' in p or '_h1_' in p:
-            if '_v1_' in p:   # 壁の上の点を細かく見て、線路の中心に近いものだけ消す
-                g=[(a,b) for a in np.linspace(0,1,15) for b in np.linspace(0,1,15) if a+b<=1.001];pt=np.concatenate([T[:,0]*(1-a-b)+T[:,1]*a+T[:,2]*b for a,b in g])+o
-                d,i=KD.query(pt[:,[0,2]],k=1);h=pt[:,1]-Q[i][:,1];bad=((d<1.65)&(h>.5)&(h<3.9)).reshape(len(g),-1).any(0);keep&=~bad
+            if True:   # 壁の上の点を細かく見て、線路の中心に近いものだけ消す
+                rr=np.linalg.norm(T-T.mean(1)[:,None],axis=2).max(1);cd_,ci_=KD.query(T.mean(1)[:,[0,2]]+o[[0,2]]);nn_=np.where(cd_<rr+2.4)[0];NB=np.zeros(len(T),bool)
+                for s0_ in range(0,len(nn_),6000):
+                    ix_=nn_[s0_:s0_+6000];U_=T[ix_];g=[(a,b) for a in np.linspace(0,1,15) for b in np.linspace(0,1,15) if a+b<=1.001];pt=np.concatenate([U_[:,0]*(1-a-b)+U_[:,1]*a+U_[:,2]*b for a,b in g])+o
+                    d,i=KD.query(pt[:,[0,2]],k=1);h=pt[:,1]-Q[i][:,1];NB[ix_]=((d<(1.65 if '_v1_' in p else 2.1))&(h>(.5 if '_v1_' in p else .28))&(h<3.9)).reshape(len(g),-1).any(0)
+                bad=NB;keep&=~bad
                 if bad.any():
                     for t in T[bad]: rm.append((t.min(0)-.05,t.max(0)+.05,t))
                     print(k,p[-14:],'消した壁',int(bad.sum()))
@@ -69,7 +72,7 @@ for k,f in sorted(F.items()):
             w=push(v,'_swp' not in p);nV+=int((np.abs(w-v).max(1)>1e-4).sum());v=w
         T2=(v-o).reshape(-1,3,3)
         if not keep.all() or np.abs(T2-T).max()>1e-4: os.makedirs(os.path.dirname(OUT+p),exist_ok=True);geo.write_mesh(T2[keep],C[keep].astype(np.uint8),OUT+p)
-    for p,e in re.findall(r'<physics_mesh [^>]*file_name="(meshes/sw_(?:rails|shin)/arid_island_\d+_\d+_(?:swp\d+|s1|st|sn|v1|h1)\w*\.phys)"[^>]*>\s*<transform([^>]*)/>',s):
+    for p,e in re.findall(r'<physics_mesh [^>]*file_name="(meshes/sw_(?:rails|shin|hw)/arid_island_\d+_\d+_(?:swp\d+|s1|st|sn|v1|h1)\w*\.phys)"[^>]*>\s*<transform([^>]*)/>',s):
         src=OUT if os.path.exists(OUT+p) else '/home/claude/mod/'
         if not os.path.exists(src+p): continue
         L=rphys(src+p);N=[];ch=False
