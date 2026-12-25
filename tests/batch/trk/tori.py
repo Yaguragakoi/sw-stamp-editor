@@ -33,7 +33,7 @@ from bed import bed
 seg=[(T.p[a],T.p[b]) for a,b in T.segs() if '_xc' in a[1] and '_xc' in b[1] and T.p[a][1]<YD+.01]
 for a,b in seg:
     d=(b-a)[XZ];l=np.hypot(*d);n=np.array([-d[1],0,d[0]])/l
-    B.quad(a-n*1.7+[0,-.485,0],b-n*1.7+[0,-.485,0],b+n*1.7+[0,-.485,0],a+n*1.7+[0,-.485,0],(122,117,111),(0,1,0),False)
+    B.quad(a-n*1.7+[0,-.485,0],b-n*1.7+[0,-.485,0],b+n*1.7+[0,-.485,0],a+n*1.7+[0,-.485,0],(104,101,97),(0,1,0),False)
 box=lambda a0,a1,b0,b1,h0,h1,c,hit=True,top=None,bot=False:B.box(W((a0+a1)/2,(b0+b1)/2)[XZ],d0,r0,(a1-a0)/2,(b1-b0)/2,YD+h0,YD+h1,c,hit,top,bot)
 # 作業台の床
 FL=-.35;NC=[10,9,8,7,6];P=28.;q0,q1=LEN+.8,LEN+15.6;vl,vr=-4.,27.

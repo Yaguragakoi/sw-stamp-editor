@@ -1,6 +1,6 @@
 # 新しい線（swt1_x… の節）の下にバラストを敷く。いまの路盤が低い（頭から −.6 より下）ところだけ。 bed.py <out> <tag>
 import sys;sys.path[:0]=['/home/claude/trk','/home/claude/insp'];from trk import *;from obj import Obj;import lib as L;from chk import tris
-def bed(O,seg,tag,B=None,top=-.47,col=(136,132,126),w0=1.75,w1=2.35):
+def bed(O,seg,tag,B=None,top=-.47,col=(104,101,97),w0=1.75,w1=2.35):
     B=B or Obj(tag,'sw_rails')
     for A,C in seg:
         d=(C-A)[[0,2]];l=np.hypot(*d);d/=l;n=np.array([-d[1],d[0]]);m=max(1,int(np.ceil(l/4)));Q=A+(C-A)*np.linspace(0,1,m+1)[:,None]

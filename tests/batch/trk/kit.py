@@ -1,6 +1,6 @@
 # 沿線の小物：高架の桁と橋脚・架線・柱・文字・作業台・目印
 import sys;sys.path[:0]=['/home/claude/trk','/home/claude/insp','/home/claude/town'];from trk import *;from obj import Obj;from chk import tris;import lib as LB,glyphs as GL
-CON=(172,172,166);TOP=(136,132,126);STL=(150,156,162);WH=(238,238,234);YEL=(232,200,60);BLUE=(24,72,150);DRK=(70,72,76)
+CON=(172,172,166);TOP=(104,101,97);STL=(150,156,162);WH=(238,238,234);YEL=(232,200,60);BLUE=(24,72,150);DRK=(70,72,76)
 V3=lambda p,y=None:np.array([p[0],p[1] if y is None else y,p[2]])
 def frame(P):
     P=np.asarray(P,float);d=np.gradient(P[:,XZ],axis=0);d/=np.hypot(*d.T)[:,None];return d,np.c_[d[:,1],-d[:,0]]          # 向き、右

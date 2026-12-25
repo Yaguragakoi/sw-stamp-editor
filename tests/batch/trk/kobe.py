@@ -60,7 +60,7 @@ bed(O,[s for s in seg if not riv(s[0])],'',B)
 Pd=PC[(PC[:,2]>6228)&(PC[:,2]<6316)&(PC[:,0]>3640)];j=int(np.argmin(np.hypot(*(PC[:,XZ]-Pd[0][XZ]).T)));deck(B,O,Pd,pier=26.,ok=lambda p:KO.query(p[XZ])[0]>5.5)
 for a,b in zip(M[:-1],M[1:]):
     if riv(a): continue
-    n=(lambda q:np.array([q[1],0,-q[0]])/np.hypot(*q))((b-a)[XZ]);B.quad(a-n*.7+[0,-.48,0],b-n*.7+[0,-.48,0],b+n*.7+[0,-.48,0],a+n*.7+[0,-.48,0],(136,132,126),(0,1,0),False)
+    n=(lambda q:np.array([q[1],0,-q[0]])/np.hypot(*q))((b-a)[XZ]);B.quad(a-n*.7+[0,-.48,0],b-n*.7+[0,-.48,0],b+n*.7+[0,-.48,0],a+n*.7+[0,-.48,0],(104,101,97),(0,1,0),False)
 # ---- 道
 ASP=(78,80,84);WHT=(236,236,230);KERB=(176,174,168);SWK=(186,182,172)
 RD_PTS=[]
