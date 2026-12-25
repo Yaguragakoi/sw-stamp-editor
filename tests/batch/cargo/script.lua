@@ -25,13 +25,13 @@ TX = {
 		done = "Container delivered", got = "%s arrived at %s.  $%s", combo = "  x%d in a row +%d%%", fast = "  Fast +20%%", mile = "Freight milestone", mile2 = "%d containers delivered. Bonus $%s",
 		tip = "%s\nTo: %s  (%.1f km)\nReward: $%s", away = "\nFast bonus: %d min left", late = "\nOn the way", stop = "\nStop here to deliver",
 		map = "Freight: %s\nContainers: %d\nMain destination: %s", list = "%s: %d containers, mostly to %s", stat = "Delivered %d containers, %.0f container-km, $%s in total. %d on the way.",
-		help = "?cargo = stock list, ?cargo stats, ?cargo jp / en, ?cargo reset (admin)", nozone = "No freight zones found. Use this addon with the izu map.", reset = "All containers were removed and placed again.", name = "izu Freight", ready = "%d containers at %d terminals. Type ?cargo for the list.",
+		help = "?cargo = stock list, ?cargo stats, ?cargo jp / en, ?cargo reset (admin)", nozone = "No freight zones found. Use this addon with the izu map.", reset = "All containers were removed and being placed again.", name = "izu Freight", fail = "Containers could not be created. Type ?cargo debug.", ready = "%d containers at %d terminals. Type ?cargo for the list.",
 	},
 	jp = {
 		done = "コンテナ到着", got = "%s を %s に届けた。 $%s", combo = "  まとめ便 %d 個目 +%d%%", fast = "  早着 +20%%", mile = "貨物の実績", mile2 = "%d 個を届けた。記念ボーナス $%s",
 		tip = "%s\n行き先：%s（%.1f km）\n報酬：$%s", away = "\n早着まで残り %d 分", late = "\n輸送中", stop = "\nここで止まると到着",
 		map = "貨物：%s\nコンテナ：%d 個\n今の行き先：%s", list = "%s：%d 個、おもに %s 行き", stat = "届けた数 %d 個、のべ %.0f 個km、報酬の合計 $%s。輸送中 %d 個。",
-		help = "?cargo＝在庫の一覧、?cargo stats、?cargo jp / en、?cargo reset（管理者）", nozone = "貨物駅が見つかりません。izu マップで使ってください。", reset = "コンテナを全部片づけて、出し直しました。", name = "izu 貨物", ready = "コンテナ %d 個、駅と港 %d か所。?cargo で一覧。",
+		help = "?cargo＝在庫の一覧、?cargo stats、?cargo jp / en、?cargo reset（管理者）", nozone = "貨物駅が見つかりません。izu マップで使ってください。", reset = "コンテナを全部片づけて、出し直しています。", name = "izu 貨物", fail = "コンテナを作れませんでした。?cargo debug と打ってください。", ready = "コンテナ %d 個、駅と港 %d か所。?cargo で一覧。",
 	},
 }
 NAME = {
@@ -50,6 +50,7 @@ loaded = {}
 addon = nil
 timer = 0
 turn = 0
+filling = false -- 最初の配置の途中か
 diag = {}       -- どこで失敗したかの記録（保存データに残す）
 seen = {}       -- 前の秒の位置（止まっているかを見る）
 
@@ -73,12 +74,13 @@ function onCreate(is_world_create)
 	local s = g_savedata
 	s.packages = s.packages or {}; s.terms = s.terms or {}; s.stats = s.stats or { count = 0, km = 0, money = 0 }
 	s.stock = s.stock or 60; s.rate = s.rate or 100; s.lang = s.lang or "en"
+	for key, p in pairs(s.packages) do if p.id == nil or p.id <= 0 then s.packages[key] = nil end end   -- 前の版の、実物の無い記録
 	addon = server.getAddonIndex()
 	diag = { tries = 0, spawned = 0, not_clear = 0, spawn_fail = 0, forced = 0, ticks = 0, lost = 0 }; s.diag = diag
 	readTypes()
 	readZones()
-	diag.terminals = #order
-	fillAll()
+	diag.terminals = #order   -- 起動の途中には何も出さない。始まってから onTick で少しずつ出す
+	filling = true
 	drawMap(-1)
 end
 
@@ -164,16 +166,18 @@ end
 
 function target(k) return math.max(1, math.floor(#terms[k].spawns * g_savedata.stock / 100 + 0.5)) end
 
--- 足りない分をまとめて出す（ワールドを作ったとき・読み直したとき）
-function fillAll()
+-- 最初の配置：1 回に 1 個ずつ。全部そろったら終わり
+function fillStep()
 	for _, k in ipairs(order) do
-		for i = 1, target(k) - stockOf(k) do refill(k, true) end
+		if stockOf(k) < target(k) then refill(k, true); return end
 	end
+	filling = false
+	greet()
 end
 
 function refill(k, first)   -- first＝最初の配置。空きの確認をしない
 	local t, s = terms[k], g_savedata.terms[k]
-	if count(g_savedata.packages) >= RULE.cap or #types == 0 then return end
+	if count(g_savedata.packages) >= RULE.cap or #types == 0 or diag.spawn_fail >= 5 then return end
 	local have = stockOf(k)
 	if have >= target(k) then s.full = true; return end
 	if s.full and have <= 1 then s.full = false; s.main = pickDest(k, true) end   -- 出しきったら次の行き先へ
@@ -203,11 +207,11 @@ function refill(k, first)   -- first＝最初の配置。空きの確認をし�
 	local o = server.spawnAddonComponent(m, addon, ty.l, ty.c, -1)
 	local id = nil
 	if o ~= nil then id = (o.vehicle_ids ~= nil and o.vehicle_ids[1]) or nil end
-	if id == nil and ty.id ~= nil then   -- 別の命令でもう一度
-		local v, ok = server.spawnAddonVehicle(m, addon, ty.id)
-		if ok and v ~= nil and v > 0 then id = v end
+	if id == nil or id <= 0 then   -- 0 は「作れなかった」
+		diag.spawn_fail = diag.spawn_fail + 1
+		if diag.spawn_fail == 5 then filling = false; server.announce(T("name"), T("fail"), -1) end
+		return
 	end
-	if id == nil then diag.spawn_fail = diag.spawn_fail + 1; return end
 	diag.spawned = diag.spawned + 1
 	if o == nil then o = {} end
 	local d = dist(k, to)
@@ -294,11 +298,12 @@ function onTick(game_ticks)
 	end
 	for _, key in ipairs(todo) do local p = g_savedata.packages[key]; if p ~= nil then check(key, p) end end
 	for _, s in pairs(g_savedata.terms) do if s.combo_t ~= nil and s.combo_t > 0 then s.combo_t = s.combo_t - dt end end
-	if timer % 20 == 10 and #order > 0 then   -- 補充は 1 秒に 3 か所、1 個ずつ
+	if filling then
+		if diag.ticks > 180 and timer % 10 == 5 then if #order > 0 then fillStep() else filling = false; greet() end end
+	elseif timer % 20 == 10 and #order > 0 then   -- 補充は 1 秒に 3 か所、1 個ずつ
 		turn = turn % #order + 1
 		refill(order[turn])
 	end
-	if diag.ticks == 600 then greet() end
 	if timer == 0 then
 		map_t = (map_t or 0) + 1
 		if map_t >= 15 then map_t = 0; drawMap(-1) end
@@ -346,7 +351,7 @@ function onCustomCommand(full_message, peer_id, is_admin, is_auth, command, one)
 		local keys = {}
 		for key in pairs(g_savedata.packages) do table.insert(keys, key) end
 		for _, key in ipairs(keys) do remove(key, g_savedata.packages[key]) end
-		readTypes(); readZones(); fillAll(); drawMap(-1); say(T("reset"))
+		readTypes(); readZones(); filling = true; diag.spawn_fail = 0; drawMap(-1); say(T("reset"))
 	else
 		if #order == 0 then say(T("nozone")); return end
 		for _, k in ipairs(order) do local s = g_savedata.terms[k]; say(string.format(T("list"), nameOf(k), stockOf(k), s.main and nameOf(s.main) or "-")) end

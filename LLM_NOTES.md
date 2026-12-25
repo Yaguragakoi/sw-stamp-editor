@@ -202,3 +202,6 @@
 - 出現場所は、線路と飾りのすき間に押し込まない。クレーン車の通路を先に取る（ユーザーの指摘）。
 - 港は `ports2.py`（長手 13 m、横 7.5 m の間隔）。`final_check.py` の神戸の「床」は、床の形が隣のタイル 4_9 に入っているための見かけの不合格。
 - 貨物アドオン初回の実機：駅 9 か所は読めたが、保存データ（`saves/autosave/script_data/0.xml` に g_savedata がそのまま入る）ではコンテナ 0 個。作成直後の保存で、原因は確定できず。作成時にまとめて出す・位置が取れなくても消さない・種類は場所の名前で探す、に変更。`?cargo debug` と g_savedata の `diag` に、どこで失敗したかが残る。
+- **アドオンの車両は、`<c component_type="3" id="N">` の N と同じ番号の `vehicle_N.xml` が読まれる**（`vehicle_file_name` の番号ではない）。番号を振り直すと、`spawnAddonComponent` は成功を返すのに `vehicle_ids[1]` が 0 で、実物が出ない。公式・NSO・DOTS の 655 台は全部一致していた。`build.py` は 1〜39 をコンテナ用に空け、ゾーンは 1001 から。
+- 起動の途中（onCreate）に、存在しない車両を 59 個出そうとした版は、ワールド作成中に落ちた（crash 2026-12-25 11:52:25Z、state_transition）。出すのは始まってから 3 秒後、少しずつ。失敗 5 回で止まる。
+- 調べ方：`%APPDATA%/Stormworks/saves/autosave/script_data/0.xml`（g_savedata）と `crashes/*.json`。

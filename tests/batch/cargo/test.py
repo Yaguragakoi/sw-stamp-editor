@@ -1,6 +1,6 @@
-import re,random,math,lupa.lua53 as lupa,json
+import os,re,random,math,lupa.lua53 as lupa,json
 from lupa.lua53 import LuaRuntime
-s=open('izu_cargo/playlist.xml').read();ZN=[];LOC=[];LN=[]
+s=open('izu_cargo/playlist.xml').read();ZN=[];LOC=[];LN=[];CID=[]
 TX=1234.;TZ=-777.   # 世界のずれ（ゲームではタイルごとに置かれる）
 for l in re.findall(r'<l id=.*?</l>',s,re.S):
     t=re.search(r'arid_island_(\d+)_(\d+)',l);cs=[]
@@ -10,7 +10,7 @@ for l in re.findall(r'<l id=.*?</l>',s,re.S):
             X,Y=int(t[1]),int(t[2]);M[12]+=(X-2)*1000+500+TX;M[14]+=(Y-3)*1000+500+TZ;h=[float(v) for v in re.search(r'<max x="([^"]*)" y="([^"]*)" z="([^"]*)"',c).groups()]
             ZN.append((re.search('cargo_zone_import_cargo_type="([^"]*)"',c)[1].split(','),M,[2*v for v in h]))
         else: cs.append((re.search(r' name="([^"]*)"',c)[1].split(','),M,re.search('display_name="([^"]*)"',c)[1]))
-    LOC.append(cs);LN.append(re.search(r'<l id="\d+".*? name="([^"]*)"',l)[1])
+    LOC.append(cs);CID.append([re.search(r' id="(\d+)"',c)[1] for c in re.findall(r'<c .*?</c>',l,re.S)]);LN.append(re.search(r'<l id="\d+".*? name="([^"]*)"',l)[1])
 def run(seed,hist=None,world=True):
     random.seed(seed);L=LuaRuntime(unpack_returned_tuples=True);W=dict(v={},nid=100,money=0.,rp=0,notes=[],say=[],labels={},desp=[]);T=L.table_from
     def tab(x): return T([tab(i) for i in x]) if isinstance(x,(list,tuple)) else x
@@ -19,7 +19,9 @@ def run(seed,hist=None,world=True):
     g.matrix=T(dict(position=lambda m:(m[13],m[14],m[15]),multiply=mul))
     g.property=T(dict(slider=lambda *a:a[4] if world else None))
     zs=T([T(dict(tags=T(t),transform=mat(M),size=T(dict(x=h[0],y=h[1],z=h[2])),name='')) for t,M,h in ZN])
-    def spawn(m,ad,l,c,par): W['nid']+=1;i=W['nid'];W['v'][i]=[m[k+1] for k in range(16)];return T(dict(vehicle_ids=T([i]),display_name=LOC[l][c][2],id=i)),True
+    def spawn(m,ad,l,c,par):
+        if not os.path.exists(f'izu_cargo/vehicle_{CID[l][c]}.xml'): W['bad']=W.get('bad',0)+1;return T(dict(vehicle_ids=T([0]),display_name='x',id=0)),True
+        W['nid']+=1;i=W['nid'];W['v'][i]=[m[k+1] for k in range(16)];return T(dict(vehicle_ids=T([i]),display_name=LOC[l][c][2],id=i)),True
     def clear(m,*a): return all(math.dist((v[12],v[14]),(m[13],m[15]))>3 for v in W['v'].values())
     def area(m,t,sx,sy,sz):
         d=[m[13]-t[13],m[14]-t[14],m[15]-t[15]];r=[sum(d[k]*t[4*a+k+1] for k in range(3)) for a in range(3)];return abs(r[0])<=sx/2 and abs(r[1])<=sy/2 and abs(r[2])<=sz/2

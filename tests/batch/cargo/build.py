@@ -19,7 +19,7 @@ for n,r in pf.items():
     d,c,ax,Q=next(b for b in r['blocks'] if abs(np.dot(b[2],r['ax']))>.9);S=r['S'][0];SP[n]=[tuple(q) for q in Q]
     for q in Q: zone(n,np.array(q),S+1.,np.array(ax),(1.5,1.5,3.875),f'izu_cargo=spawn,term={n}')
     zone(n,np.array(c),S+10,np.array(ax),(75.,20.,75.),f'izu_cargo=area,term={n}')
-A='dynamic_object_type="2" character_outfit_category="11" character_type="1"';cid=0;L=[]
+A='dynamic_object_type="2" character_outfit_category="11" character_type="1"';cid=1000;L=[]   # 1〜39 はコンテナ用に空ける。ゲームは部品の番号と同じ番号の vehicle_N.xml を読む
 for li,((n,k),zs) in enumerate(Z.items(),1):
     C=[]
     for p,y,ax,h,tag,_ in zs:
@@ -37,8 +37,8 @@ for li,((n,k),zs) in enumerate(Z.items(),1):
 s=open(SRC+'playlist.xml').read();li=len(L);nv=0
 for l in re.findall(r'<l id="\d+" name="[^"]*" env_mod_spawn_num="1">.*?</l>',s,flags=re.S):
     if 'cargo_type=container,' not in l: continue
-    v=re.search(r'vehicle_(\d+)\.xml',l)[1];p=re.search(r'probability=([\d.]+)',l)[1];li+=1;cid+=1;nv+=1
-    l=re.sub(r'<l id="\d+"',f'<l id="{li}"',l,count=1);l=re.sub(r'<c component_type="3" id="\d+" name="[^"]*"',f'<c component_type="3" id="{cid}" name="izu_package={p}"',l,count=1);assert 'cargo_package' not in l
+    v=re.search(r'vehicle_(\d+)\.xml',l)[1];p=re.search(r'probability=([\d.]+)',l)[1];li+=1;nv+=1
+    l=re.sub(r'<l id="\d+"',f'<l id="{li}"',l,count=1);l=re.sub(r'<c component_type="3" id="\d+" name="[^"]*"',f'<c component_type="3" id="{v}" name="izu_package={p}"',l,count=1);assert 'cargo_package' not in l
     L.append('			'+l+'\n');shutil.copy(SRC+f'vehicle_{v}.xml',D)
 open(D+'playlist.xml','w').write(f'<?xml version="1.0" encoding="UTF-8"?>\n<playlist folder_path="data/missions/izu_cargo" file_store="4" name="izu Freight (containers)">\n	<locations location_id_counter="{li}" component_id_counter="{cid}">\n		<locations>\n{"".join(L)}		</locations>\n	</locations>\n</playlist>\n')
 shutil.copy('src/script.lua',D+'script.lua');json.dump(SP,open('sel.json','w'))
