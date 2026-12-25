@@ -7,17 +7,14 @@ tile=lambda p:(2+int(p[0]//1000),3+int(p[1]//1000));cen=lambda k:np.array([(k[0]
 Z=collections.OrderedDict();SP={}
 def zone(name,p,y,ax,half,tag,label=''): Z.setdefault((name,tile(p)),[]).append((p,y,ax,half,tag,label))
 EN={'sumi':'SUMIDAGAWA','suit':'SUITA','yoky':'YOKOHAMA FREIGHT','ngyy':'NAGOYA FREIGHT','nhyoko':'PORT YOKOHAMA','nhngy':'PORT NAGOYA','nhshmz':'PORT SHIMIZU','nhkobe':'PORT KOBE','nhosaka':'PORT OSAKA'}
-rs=json.load(open('rail_spots.json'))
+rs=json.load(open('rail_spots2.json'))
 for n in('sumi','suit','yoky','ngyy'):
     y=json.load(open(f'y_{n}.json'));o,u,e=map(np.array,(y['o'],y['u'],y['e']));P=np.array(rs[n]);a=(P-o)@u;big=y['L']>500
-    want=np.array([122.+28*j for j in range(20)]) if big else np.arange(a.min(),a.max()+1,18.8);sel=[]
-    for w in want:   # 列車の 1 両ごとに 1 個（28 m おき）。港の貨物駅は 1 つおき
-        i=int(np.argmin(abs(a-w)))
-        if i not in sel and abs(a[i]-w)<15: sel.append(i)
+    sel=range(len(P))
     SP[n]=[tuple(P[i]) for i in sel]
     for i in sel: zone(n,P[i],y['S']+1.,u,(1.5,1.5,3.875),f'izu_cargo=spawn,term={n}')
     c=o+u*((60+y['L']+10)/2)+e*17.;zone(n,c,y['S']+10,u,(36.,20.,(y['L']-50)/2),f'izu_cargo=area,term={n}')
-pf=json.load(open('port_free.json'))
+pf=json.load(open('port_free2.json'))
 for n,r in pf.items():
     d,c,ax,Q=next(b for b in r['blocks'] if abs(np.dot(b[2],r['ax']))>.9);S=r['S'][0];SP[n]=[tuple(q) for q in Q]
     for q in Q: zone(n,np.array(q),S+1.,np.array(ax),(1.5,1.5,3.875),f'izu_cargo=spawn,term={n}')
