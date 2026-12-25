@@ -1,6 +1,6 @@
 import re,random,math,lupa.lua53 as lupa,json
 from lupa.lua53 import LuaRuntime
-s=open('izu_cargo/playlist.xml').read();ZN=[];LOC=[]
+s=open('izu_cargo/playlist.xml').read();ZN=[];LOC=[];LN=[]
 TX=1234.;TZ=-777.   # 世界のずれ（ゲームではタイルごとに置かれる）
 for l in re.findall(r'<l id=.*?</l>',s,re.S):
     t=re.search(r'arid_island_(\d+)_(\d+)',l);cs=[]
@@ -10,7 +10,7 @@ for l in re.findall(r'<l id=.*?</l>',s,re.S):
             X,Y=int(t[1]),int(t[2]);M[12]+=(X-2)*1000+500+TX;M[14]+=(Y-3)*1000+500+TZ;h=[float(v) for v in re.search(r'<max x="([^"]*)" y="([^"]*)" z="([^"]*)"',c).groups()]
             ZN.append((re.search('cargo_zone_import_cargo_type="([^"]*)"',c)[1].split(','),M,[2*v for v in h]))
         else: cs.append((re.search(r' name="([^"]*)"',c)[1].split(','),M,re.search('display_name="([^"]*)"',c)[1]))
-    LOC.append(cs)
+    LOC.append(cs);LN.append(re.search(r'<l id="\d+".*? name="([^"]*)"',l)[1])
 def run(seed,hist=None,world=True):
     random.seed(seed);L=LuaRuntime(unpack_returned_tuples=True);W=dict(v={},nid=100,money=0.,rp=0,notes=[],say=[],labels={},desp=[]);T=L.table_from
     def tab(x): return T([tab(i) for i in x]) if isinstance(x,(list,tuple)) else x
@@ -26,7 +26,7 @@ def run(seed,hist=None,world=True):
     def setc(m,r): W['money']=m;W['rp']=r
     def desp(i,inst): W['v'].pop(int(i),None);W['desp'].append(int(i));L.globals().onVehicleDespawn(i,-1)
     g.server=T(dict(getAddonIndex=lambda *a:0,getAddonData=lambda i:T(dict(location_count=len(LOC))),getLocationData=lambda a,l:T(dict(component_count=len(LOC[l]) )),
-        getLocationComponentData=lambda a,l,c:T(dict(type='vehicle',tags=T(LOC[l][c][0]),transform=mat(LOC[l][c][1]))),getZones=lambda *a:zs,getMapID=lambda:random.randint(1,9**9),spawnAddonComponent=spawn,isLocationClear=clear,
+        getLocationComponentData=lambda a,l,c:T(dict(type='vehicle',tags=T(LOC[l][c][0]),transform=mat(LOC[l][c][1]))),getZones=lambda *a:zs,getLocationIndex=lambda a,n:(LN.index(n),True) if n in LN else (-1,False),spawnAddonVehicle=lambda m,a,c:(0,False),getMapID=lambda:random.randint(1,9**9),spawnAddonComponent=spawn,isLocationClear=clear,
         isInTransformArea=area,getVehiclePos=lambda i:(mat(W['v'][int(i)]),True) if int(i) in W['v'] else (mat([0]*16),False),setCurrency=setc,getCurrency=lambda:W['money'],getResearchPoints=lambda:W['rp'],despawnVehicle=desp,
         notify=lambda p,t,m,k:W['notes'].append((t,m)),announce=lambda n,m,p:W['say'].append(m),setVehicleTooltip=lambda i,t:W.__setitem__('tip',t),removeMapID=lambda p,i:None,addMapLabel=lambda p,i,k,t,x,z:W['labels'].__setitem__(t.split('\n')[0],(t,x,z))))
     L.execute(open('izu_cargo/script.lua').read());

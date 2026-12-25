@@ -25,13 +25,13 @@ TX = {
 		done = "Container delivered", got = "%s arrived at %s.  $%s", combo = "  x%d in a row +%d%%", fast = "  Fast +20%%", mile = "Freight milestone", mile2 = "%d containers delivered. Bonus $%s",
 		tip = "%s\nTo: %s  (%.1f km)\nReward: $%s", away = "\nFast bonus: %d min left", late = "\nOn the way", stop = "\nStop here to deliver",
 		map = "Freight: %s\nContainers: %d\nMain destination: %s", list = "%s: %d containers, mostly to %s", stat = "Delivered %d containers, %.0f container-km, $%s in total. %d on the way.",
-		help = "?cargo = stock list, ?cargo stats, ?cargo jp / en, ?cargo reset (admin)", nozone = "No freight zones found. Use this addon with the izu map.", reset = "All containers were removed. New ones will appear soon.", name = "izu Freight",
+		help = "?cargo = stock list, ?cargo stats, ?cargo jp / en, ?cargo reset (admin)", nozone = "No freight zones found. Use this addon with the izu map.", reset = "All containers were removed and placed again.", name = "izu Freight", ready = "%d containers at %d terminals. Type ?cargo for the list.",
 	},
 	jp = {
 		done = "コンテナ到着", got = "%s を %s に届けた。 $%s", combo = "  まとめ便 %d 個目 +%d%%", fast = "  早着 +20%%", mile = "貨物の実績", mile2 = "%d 個を届けた。記念ボーナス $%s",
 		tip = "%s\n行き先：%s（%.1f km）\n報酬：$%s", away = "\n早着まで残り %d 分", late = "\n輸送中", stop = "\nここで止まると到着",
 		map = "貨物：%s\nコンテナ：%d 個\n今の行き先：%s", list = "%s：%d 個、おもに %s 行き", stat = "届けた数 %d 個、のべ %.0f 個km、報酬の合計 $%s。輸送中 %d 個。",
-		help = "?cargo＝在庫の一覧、?cargo stats、?cargo jp / en、?cargo reset（管理者）", nozone = "貨物駅が見つかりません。izu マップで使ってください。", reset = "コンテナを全部片づけました。まもなく新しく出ます。", name = "izu 貨物",
+		help = "?cargo＝在庫の一覧、?cargo stats、?cargo jp / en、?cargo reset（管理者）", nozone = "貨物駅が見つかりません。izu マップで使ってください。", reset = "コンテナを全部片づけて、出し直しました。", name = "izu 貨物", ready = "コンテナ %d 個、駅と港 %d か所。?cargo で一覧。",
 	},
 }
 NAME = {
@@ -50,6 +50,7 @@ loaded = {}
 addon = nil
 timer = 0
 turn = 0
+diag = {}       -- どこで失敗したかの記録（保存データに残す）
 seen = {}       -- 前の秒の位置（止まっているかを見る）
 
 function T(k) return (TX[g_savedata.lang] or TX.en)[k] end
@@ -73,27 +74,45 @@ function onCreate(is_world_create)
 	s.packages = s.packages or {}; s.terms = s.terms or {}; s.stats = s.stats or { count = 0, km = 0, money = 0 }
 	s.stock = s.stock or 60; s.rate = s.rate or 100; s.lang = s.lang or "en"
 	addon = server.getAddonIndex()
+	diag = { tries = 0, spawned = 0, not_clear = 0, spawn_fail = 0, forced = 0, ticks = 0, lost = 0 }; s.diag = diag
 	readTypes()
 	readZones()
+	diag.terminals = #order
+	fillAll()
 	drawMap(-1)
+end
+
+BOX = { {"SPAM", 1}, {"HOPE", 0.5}, {"ACRES", 0.9}, {"OOPS", 1}, {"LOCKI", 0.25}, {"MCRO", 0.1}, {"SCRAP", 0.1}, {"CLAMOIL", 0.7}, {"NEVER", 0.5}, {"OIL", 0.5}, {"DIESEL", 0.7}, {"JET", 0.6}, {"UNO", 0.5}, {"BANDAO", 1}, {"LANDO", 0.1}, {"DLINE", 0.3}, {"LEE", 0.2}, {"OLIVER", 0.1}, {"GALATOM", 0.2}, {"BELLZOIL", 0.4}, {"HOOK", 0.8} }
+
+function addType(l, c, p)
+	local o = server.getLocationComponentData(addon, l, c)
+	if o == nil or o.transform == nil then return false end
+	table.insert(types, { l = l, c = c, p = p, t = o.transform, id = o.id })
+	return true
 end
 
 function readTypes()
 	types = {}
 	local data = server.getAddonData(addon)
-	if data == nil then return end
-	for l = 0, data.location_count - 1 do
-		local loc = server.getLocationData(addon, l)
-		if loc ~= nil then
-			for c = 0, loc.component_count - 1 do
-				local o = server.getLocationComponentData(addon, l, c)
-				if o ~= nil and o.type == "vehicle" then
-					local p = tonumber(tagValue(o.tags, "izu_package") or "")
-					if p ~= nil then table.insert(types, { l = l, c = c, p = p, t = o.transform }) end
+	diag.addon = addon; diag.locations = data ~= nil and data.location_count or -1
+	-- 名前で探す（コンテナの場所の名前は build.py が書き込む）
+	for _, b in ipairs(BOX) do
+		local l = server.getLocationIndex(addon, b[1])
+		if l ~= nil and l >= 0 then addType(l, 0, b[2]) end
+	end
+	diag.by_name = #types
+	if #types == 0 and data ~= nil then   -- だめなら札で探す
+		for l = 0, data.location_count - 1 do
+			local loc = server.getLocationData(addon, l)
+			if loc ~= nil then
+				for c = 0, loc.component_count - 1 do
+					local o = server.getLocationComponentData(addon, l, c)
+					if o ~= nil and o.type == "vehicle" then addType(l, c, tonumber(tagValue(o.tags, "izu_package") or "") or 0.5) end
 				end
 			end
 		end
 	end
+	diag.types = #types
 end
 
 function readZones()
@@ -143,17 +162,35 @@ function stockOf(k)
 	return n
 end
 
-function refill(k)
+function target(k) return math.max(1, math.floor(#terms[k].spawns * g_savedata.stock / 100 + 0.5)) end
+
+-- 足りない分をまとめて出す（ワールドを作ったとき・読み直したとき）
+function fillAll()
+	for _, k in ipairs(order) do
+		for i = 1, target(k) - stockOf(k) do refill(k, true) end
+	end
+end
+
+function refill(k, first)   -- first＝最初の配置。空きの確認をしない
 	local t, s = terms[k], g_savedata.terms[k]
 	if count(g_savedata.packages) >= RULE.cap or #types == 0 then return end
 	local have = stockOf(k)
-	if have >= math.max(1, math.floor(#t.spawns * g_savedata.stock / 100 + 0.5)) then s.full = true; return end
+	if have >= target(k) then s.full = true; return end
 	if s.full and have <= 1 then s.full = false; s.main = pickDest(k, true) end   -- 出しきったら次の行き先へ
+	diag.tries = diag.tries + 1
 	local used = {}
 	for _, p in pairs(g_savedata.packages) do if p.from == k and not p.left then used[p.slot] = true end end
-	local free = {}
-	for i, m in ipairs(t.spawns) do if not used[i] and server.isLocationClear(m, 3, 2.5, 5) then table.insert(free, i) end end
-	if #free == 0 then return end
+	local free, blocked = {}, {}
+	for i, m in ipairs(t.spawns) do
+		if not used[i] then
+			if first or server.isLocationClear(m, 3, 3, 5) then table.insert(free, i) else table.insert(blocked, i); diag.not_clear = diag.not_clear + 1 end
+		end
+	end
+	if #free == 0 then
+		-- 1 個も出ていないのに全部「空いていない」なら、確認のほうを信じない
+		if have > 0 or #blocked == 0 then return end
+		free = blocked; diag.forced = diag.forced + 1
+	end
 	local slot = free[math.random(1, #free)]
 	local to = s.main
 	if to == nil or math.random() > RULE.main_dest then to = pickDest(k, false) end
@@ -163,10 +200,16 @@ function refill(k)
 	local r, ty = math.random() * sum, types[#types]
 	for _, c in ipairs(types) do r = r - c.p; if r <= 0 then ty = c; break end end
 	local m = matrix.multiply(t.spawns[slot], ty.t)
-	local o, ok = server.spawnAddonComponent(m, addon, ty.l, ty.c, -1)
-	if o == nil or ok == false then return end
-	local id = (o.vehicle_ids ~= nil and o.vehicle_ids[1]) or o.id
-	if id == nil then return end
+	local o = server.spawnAddonComponent(m, addon, ty.l, ty.c, -1)
+	local id = nil
+	if o ~= nil then id = (o.vehicle_ids ~= nil and o.vehicle_ids[1]) or nil end
+	if id == nil and ty.id ~= nil then   -- 別の命令でもう一度
+		local v, ok = server.spawnAddonVehicle(m, addon, ty.id)
+		if ok and v ~= nil and v > 0 then id = v end
+	end
+	if id == nil then diag.spawn_fail = diag.spawn_fail + 1; return end
+	diag.spawned = diag.spawned + 1
+	if o == nil then o = {} end
 	local d = dist(k, to)
 	local pay = (d * RULE.per_m * (math.random(90, 110) / 100) + (1 - ty.p) * RULE.rare * math.min(1, d / 5000)) * g_savedata.rate / 100
 	local x, _, z = matrix.position(m)
@@ -206,7 +249,7 @@ function check(key, p)
 	if terms[p.to] == nil or terms[p.from] == nil then remove(key, p); return end
 	local m, ok = server.getVehiclePos(p.id)
 	if not ok then
-		if not loaded[p.id] then p.miss = (p.miss or 0) + 1; if p.miss > 30 then remove(key, p) end end
+		p.miss = (p.miss or 0) + 1; diag.no_pos = (diag.no_pos or 0) + 1
 		return
 	end
 	p.miss = nil
@@ -242,6 +285,7 @@ end
 function onTick(game_ticks)
 	local dt = game_ticks or 1
 	timer = timer + 1
+	diag.ticks = diag.ticks + 1
 	if timer >= 60 then timer = 0 end
 	local todo = {}
 	for key, p in pairs(g_savedata.packages) do
@@ -254,10 +298,15 @@ function onTick(game_ticks)
 		turn = turn % #order + 1
 		refill(order[turn])
 	end
+	if diag.ticks == 600 then greet() end
 	if timer == 0 then
 		map_t = (map_t or 0) + 1
 		if map_t >= 15 then map_t = 0; drawMap(-1) end
 	end
+end
+
+function greet()
+	server.announce(T("name"), string.format(T("ready"), count(g_savedata.packages), #order), -1)
 end
 
 function drawMap(peer)
@@ -277,7 +326,7 @@ function onVehicleLoad(id) loaded[id] = true end
 function onVehicleUnload(id) loaded[id] = nil end
 function onVehicleDespawn(id, peer_id)
 	local key = tostring(math.floor(id)); loaded[id] = nil
-	if g_savedata.packages[key] ~= nil then g_savedata.packages[key] = nil; seen[key] = nil end
+	if g_savedata.packages[key] ~= nil then g_savedata.packages[key] = nil; seen[key] = nil; diag.lost = diag.lost + 1 end
 end
 
 function onCustomCommand(full_message, peer_id, is_admin, is_auth, command, one)
@@ -289,11 +338,15 @@ function onCustomCommand(full_message, peer_id, is_admin, is_auth, command, one)
 		local n = 0
 		for _, p in pairs(g_savedata.packages) do if p.left then n = n + 1 end end
 		say(string.format(T("stat"), g_savedata.stats.count, g_savedata.stats.km, money(g_savedata.stats.money), n))
+	elseif one == "debug" then
+		local t = {}
+		for k, v in pairs(diag) do table.insert(t, k .. "=" .. tostring(v)) end
+		table.sort(t); say(table.concat(t, "  ") .. "  now=" .. count(g_savedata.packages))
 	elseif one == "reset" and is_admin then
 		local keys = {}
 		for key in pairs(g_savedata.packages) do table.insert(keys, key) end
 		for _, key in ipairs(keys) do remove(key, g_savedata.packages[key]) end
-		readTypes(); readZones(); drawMap(-1); say(T("reset"))
+		readTypes(); readZones(); fillAll(); drawMap(-1); say(T("reset"))
 	else
 		if #order == 0 then say(T("nozone")); return end
 		for _, k in ipairs(order) do local s = g_savedata.terms[k]; say(string.format(T("list"), nameOf(k), stockOf(k), s.main and nameOf(s.main) or "-")) end
