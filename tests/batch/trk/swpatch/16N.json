@@ -1,0 +1,34 @@
+{
+ "name": "16N",
+ "status": "DOTS実機（5b88502c）で左右とも通過。採用",
+ "source": "DOTS izu1225a_more_nodes_trial_5b88502c",
+ "point": "arid_island_12_9:swt1_21",
+ "tile": "arid_island_12_9.xml",
+ "before": {
+  "swt1_20": {
+   "pos": [
+    -215.833,
+    11.8416,
+    144.637
+   ],
+   "links": [
+    "swt1_19",
+    "swt1_21"
+   ]
+  }
+ },
+ "after": {
+  "swt1_20": {
+   "pos": [
+    -219.54717,
+    11.84235,
+    152.90016
+   ],
+   "links": [
+    "swt1_19",
+    "swt1_21"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.0267
+}

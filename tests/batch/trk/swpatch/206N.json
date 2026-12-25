@@ -1,0 +1,34 @@
+{
+ "name": "206N",
+ "status": "DOTS実機（5b88502c）で左右とも通過。採用",
+ "source": "DOTS izu1225a_more_nodes_trial_5b88502c",
+ "point": "arid_island_25_8:swt1_195",
+ "tile": "arid_island_25_8.xml",
+ "before": {
+  "swt1_361": {
+   "pos": [
+    462.019,
+    12.3612,
+    -194.686
+   ],
+   "links": [
+    "swt1_360",
+    "swt1_362"
+   ]
+  }
+ },
+ "after": {
+  "swt1_361": {
+   "pos": [
+    461.1325,
+    12.43735,
+    -198.58541
+   ],
+   "links": [
+    "swt1_360",
+    "swt1_362"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.0687
+}

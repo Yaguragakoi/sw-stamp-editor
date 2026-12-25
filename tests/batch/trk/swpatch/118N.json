@@ -1,0 +1,34 @@
+{
+ "name": "118N",
+ "status": "DOTS実機（5b88502c）で左右とも通過。採用",
+ "source": "DOTS izu1225a_more_nodes_trial_5b88502c",
+ "point": "arid_island_21_4:swt1_62",
+ "tile": "arid_island_21_4.xml",
+ "before": {
+  "swt1_84": {
+   "pos": [
+    -70.1555,
+    14.4287,
+    224.878
+   ],
+   "links": [
+    "swt1_83",
+    "swt1_85"
+   ]
+  }
+ },
+ "after": {
+  "swt1_84": {
+   "pos": [
+    -68.25227,
+    14.38051,
+    225.48385
+   ],
+   "links": [
+    "swt1_83",
+    "swt1_85"
+   ]
+  }
+ },
+ "max_offset_from_old_line_m": 0.0744
+}
