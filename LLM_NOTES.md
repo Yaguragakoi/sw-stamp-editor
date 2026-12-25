@@ -188,3 +188,11 @@
 - 平面交差から 7 m 以内には節を置かない。分岐の最初の節は枝 8 m・本線 18〜23 m。**どちらもゲームでは未確認**。
 - 新しい線のバラストは (104,101,97)。周りの路盤と同じ色。
 - `view.py` は環境変数 `O` で見る版を選ぶ（既定は out5）。
+
+## izu 貨物アドオン（2026-12-25 夜）
+- `tests/batch/cargo/`：コンテナの出現と報酬。`rail.py`・`ports.py`（空き場所さがし）→ `build.py`（playlist.xml とコンテナの組み立て）→ `test.py`（ゲームの命令をまねた模擬試験、lupa が要る）。本体は `script.lua`。
+- 公式の `rom/data/missions/default_cargo` が手本。ゾーンは `component_type="10"`、札は `cargo_zone_import_cargo_type`、座標はタイル中心から。公式は床から 1.5 m 上に出して落とす。
+- 札は独自の `izu_cargo=spawn|area,term=…`。公式の `type=cargo_…` にすると、公式のスクリプトが拾って行き先が Sawyer や北極になる。
+- 公式の砂漠ターミナル（8_15、11_12、16_14、24_3、25_11、26_14）は izu では海・空中・山の中。Default Cargo Missions は切って使う。
+- MOD の中の `data/missions/<名前>/` にアドオンを同梱できる（NSO が同じ形）。公式のコンテナのファイルは、このリポジトリには入れない。
+- ゲームでは未確認。
